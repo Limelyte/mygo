@@ -1624,6 +1624,10 @@ type choice[K comparable] struct {
 	pivot, span int
 	pivotKey    K
 	pivoted     bool
+	// led is the key the choice itself last moved sel to: sel holding
+	// another, the app moved it, and Shift chooses from there.
+	led    K
+	ledSet bool
 	// keepOnMenu leaves the items chosen as they are for a right-click
 	// (MenuKeepsSelection).
 	keepOnMenu bool
@@ -1688,6 +1692,7 @@ func (ch *choice[K]) cursor() (int, bool) {
 func (ch *choice[K]) lead(i int, pivot bool) {
 	k := ch.key(i)
 	ch.at, ch.atKey, ch.ok = i, k, true
+	ch.led, ch.ledSet = k, true
 	if ch.sel != nil {
 		if ch.set == nil && ch.sel.Peek() != k {
 			// The choice, not only where the keys move from.
@@ -1722,6 +1727,17 @@ func (ch *choice[K]) setPivot(i int) {
 // its key near where it was when the items changed, or -1 when it is no
 // longer there.
 func (ch *choice[K]) pivotAt() int {
+	// The app chose a row itself (sel set to a key the choice did not
+	// lead to): Shift chooses from it, as Select says, not from the row
+	// the user last clicked.
+	if ch.set != nil && ch.sel != nil && ch.appSel {
+		if k := ch.sel.Peek(); !ch.ledSet || k != ch.led {
+			if i, ok := ch.cursor(); ok {
+				ch.led, ch.ledSet = k, true
+				ch.setPivot(i)
+			}
+		}
+	}
 	n, p := ch.count(), ch.pivot
 	if !ch.pivoted || p < 0 || p < n && ch.key(p) == ch.pivotKey {
 		return p
