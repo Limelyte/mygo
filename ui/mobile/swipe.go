@@ -20,6 +20,10 @@ type SwipeAction struct {
 // SwipeOptions are the actions a SwipeRow reveals.
 type SwipeOptions struct {
 	Leading, Trailing []SwipeAction
+	// Rounded draws each action as a rounded tile, a little apart from
+	// the next and from the row's edges, as iOS 26's Mail does; else they
+	// fill the row's height edge to edge.
+	Rounded bool
 }
 
 // SwipeState is how a SwipeRow rests, for the app to close it: its zero
@@ -42,6 +46,9 @@ func (s *SwipeState) Close() { s.offset().Set(0) }
 func (s *SwipeState) Open() bool { return s.offset().Get() != 0 }
 
 const swipeActionWidth = 80
+
+// swipeTileInset is the room around a Rounded action's tile.
+const swipeTileInset = 6
 
 // SwipeRow shows content that a finger swipes aside to reveal actions
 // behind it, as UITableView's swipe actions: Trailing as it goes left,
@@ -82,6 +89,9 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 				} else {
 					st = style.Of(st, style.Left(0), style.Exit(style.ClipInset(style.Inset{Right: 100, Percent: true})))
 				}
+				if o.Rounded {
+					st = style.Of(st, style.Padding(swipeTileInset, swipeTileInset/2))
+				}
 				ui.Row().Style(st, ui.Animate(coverTransition())).Children(func() {
 					for _, a := range list {
 						bg := a.Color
@@ -95,7 +105,11 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 						if a.Icon != nil {
 							dir, size = style.Vertical, 12.5
 						}
-						ui.Row().Style(style.Direction(dir), style.Gap(4), style.Width(swipeActionWidth), style.Align(style.Center), style.Justify(style.Center), style.Background(bg)).
+						shape := style.Of(style.Width(swipeActionWidth))
+						if o.Rounded {
+							shape = style.Of(style.Width(swipeActionWidth-swipeTileInset), style.Margin(0, swipeTileInset/2), style.Radius(14))
+						}
+						ui.Row().Style(style.Direction(dir), style.Gap(4), shape, style.Align(style.Center), style.Justify(style.Center), style.Background(bg)).
 							Role(ui.RoleButton).Label(a.Label).OnClick(func() {
 							s.Close()
 							if a.OnTap != nil {
