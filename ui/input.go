@@ -154,12 +154,23 @@ func (s *shortcut) takes() bool {
 // shortcutTakes reports whether a shortcut of the window takes k now,
 // which an element typing to choose leaves to it.
 func (e *engine) shortcutTakes(k KeyEvent) bool {
+	if e.typesInFocus(k) {
+		return false
+	}
 	for _, s := range e.shortcuts {
 		if s.key == k.Key && s.mods == k.Mods && !e.shortcutHeld(s.at) && s.takes() {
 			return true
 		}
 	}
 	return false
+}
+
+// typesInFocus reports whether k types in the element with the focus, a
+// text input or editor taking text: a single-key shortcut (R to reply)
+// then leaves it to type, as the web's guard of them does, and as
+// Shortcut says, the focus taking it.
+func (e *engine) typesInFocus(k KeyEvent) bool {
+	return typingKey(k) && e.focusTakesText()
 }
 
 // handle runs an event handler: untracked, outside any owned scope, its
@@ -514,6 +525,9 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 
 // shortcutFor returns the shortcut taking key with mods now, nil for none.
 func (e *engine) shortcutFor(mods Modifiers, key Key) *shortcut {
+	if e.typesInFocus(KeyEvent{Key: key, Mods: mods}) {
+		return nil
+	}
 	for i := len(e.shortcuts) - 1; i >= 0; i-- {
 		s := e.shortcuts[i]
 		if s.key == key && s.mods == mods && !e.shortcutHeld(s.at) && s.takes() {
