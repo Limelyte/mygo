@@ -237,6 +237,39 @@ func TestPivotKeptAcrossRebuilds(t *testing.T) {
 	}
 }
 
+// The app choosing a row itself (setting sel and the set) moves where
+// Shift chooses from, as Select says: Shift+Down extends from that row,
+// not from the row the user clicked before.
+func TestPivotFollowsAppChoice(t *testing.T) {
+	set := NewSet[int]()
+	sel := NewSignal(-1)
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(ints(10), self, textRow).RowHeight(20).Select(sel).SelectMany(set)
+	}, 300, 400)
+	tt.Click("Row 6")
+	sel.Set(1)
+	set.Replace(1)
+	l.Focus()
+	tt.Frame()
+	tt.Key(Shift, KeyDown)
+	tt.Key(Shift, KeyDown)
+	if got := chosenKeys(set); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("click Row 6, app chooses 1, Shift+Down twice: chose %v", got)
+	}
+	if sel.Peek() != 3 {
+		t.Errorf("the keys move from %d, want 3", sel.Peek())
+	}
+	// Shift-click extends from the app's row too.
+	sel.Set(8)
+	set.Replace(8)
+	tt.Frame()
+	clickWith(tt, "Row 5", Shift)
+	if got := chosenKeys(set); !slices.Equal(got, []int{5, 6, 7, 8}) {
+		t.Fatalf("app chooses 8, Shift-click Row 5: chose %v", got)
+	}
+}
+
 // A list in the pane of a Split tells its choice and its activation as
 // anywhere else.
 func TestListInsideConstructorReportsChanged(t *testing.T) {
