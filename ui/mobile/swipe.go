@@ -8,6 +8,8 @@ import (
 // SwipeAction is a button a SwipeRow reveals.
 type SwipeAction struct {
 	Label string
+	// Icon, when set, shows above the label, as Mail's swipe actions.
+	Icon *ui.SVG
 	// Color is its background, the theme's Danger for one that is
 	// Destructive, or else its Accent, when not set.
 	Color       style.Color
@@ -89,14 +91,21 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 								bg = style.Palette.Danger
 							}
 						}
-						ui.Row().Style(style.Direction(style.Horizontal), style.Width(swipeActionWidth), style.Align(style.Center), style.Justify(style.Center), style.Background(bg)).
+						dir, size := style.Horizontal, float32(14)
+						if a.Icon != nil {
+							dir, size = style.Vertical, 12.5
+						}
+						ui.Row().Style(style.Direction(dir), style.Gap(4), style.Width(swipeActionWidth), style.Align(style.Center), style.Justify(style.Center), style.Background(bg)).
 							Role(ui.RoleButton).Label(a.Label).OnClick(func() {
 							s.Close()
 							if a.OnTap != nil {
 								a.OnTap()
 							}
 						}).Children(func() {
-							ui.Text(a.Label).Style(style.TextColor(style.RGB(255, 255, 255)), style.FontSize(14), style.TextAlign(style.Center))
+							if a.Icon != nil {
+								ui.Icon(a.Icon).Style(style.Width(22), style.Height(22), style.TextColor(style.RGB(255, 255, 255)))
+							}
+							ui.Text(a.Label).Style(style.TextColor(style.RGB(255, 255, 255)), style.FontSize(size), style.TextAlign(style.Center))
 						})
 					}
 				})
