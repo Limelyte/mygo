@@ -559,3 +559,26 @@ func TestSwipeRowActionIcon(t *testing.T) {
 		t.Errorf("tapping the action with an icon: %d archives", archived)
 	}
 }
+
+// Rounded actions are tiles a little in from the row's edges: the row's
+// corner shows the page, the tile's middle its color.
+func TestSwipeRowRounded(t *testing.T) {
+	var s SwipeState
+	tt := ui.NewTester(func() {
+		SwipeRow(&s, SwipeOptions{Rounded: true, Trailing: []SwipeAction{{Label: "Delete", Destructive: true}}},
+			func() { ui.Box().Style(style.Height(60), style.Width(style.Fill)) })
+	}, 300, 200)
+	swipe(tt, ui.Point{X: 280, Y: 30}, ui.Point{X: 170, Y: 30})
+	if !ui.Untrack(s.Open) {
+		t.Fatal("swiped, it stays closed")
+	}
+	img := tt.Image()
+	k := img.Bounds().Dx() / 300
+	corner, middle := img.RGBAAt(298*k, 1*k), img.RGBAAt(260*k, 30*k)
+	if corner == middle {
+		t.Errorf("the row's corner shows the tile's color %v", middle)
+	}
+	if middle.R < 150 || middle.G > 150 {
+		t.Errorf("the tile's middle is %v, not its Danger color", middle)
+	}
+}
