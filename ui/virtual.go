@@ -650,9 +650,7 @@ func (v *virtual[T, K]) make(i int, k K, it T) *vrow[T, K] {
 	// In the list before its style, which tells by its parent whether
 	// it comes in (s.Enter).
 	e.link(v.id, id, 0)
-	n := e.n(id)
-	n.base = v.rowStyle
-	e.setStyle(id, v.rowStyle)
+	e.setBase(id, v.rowStyle)
 	r := &vrow[T, K]{v: v, key: k, item: it, i: i, of: v.n, node: id, made: v.gen}
 	run := func() { r.owner = reactive.NewRoot() }
 	if v.owner != nil {
@@ -1590,8 +1588,10 @@ type choice[K comparable] struct {
 	key   func(i int) K
 	gen   func() uint32
 	// label returns the text of an item, for typing its first letters;
-	// nil for none.
-	label func(i int) string
+	// nil for none. noTypeAhead leaves letters to the text they type, as
+	// a table typing into its cells does (TypeToEdit).
+	label       func(i int) string
+	noTypeAhead bool
 	// show scrolls to item i; activate does what Enter or a double click
 	// does to it, when set.
 	show     func(i int)
@@ -1930,7 +1930,7 @@ func (ch *choice[K]) typeAhead(k KeyEvent, cur int, in bool) bool {
 	if k.Key == KeySpace {
 		r = ' '
 	}
-	if ch.label == nil || r == 0 || k.Mods&^Shift != 0 || ch.e.shortcutTakes(k) {
+	if ch.label == nil || ch.noTypeAhead || r == 0 || k.Mods&^Shift != 0 || ch.e.shortcutTakes(k) {
 		return false
 	}
 	now := ch.e.clock().UnixMilli()
@@ -2092,7 +2092,7 @@ func bindChosen[K comparable](e *engine, id nodeID, k K, chosen func(K) bool, fo
 		if n.flags&flagRemoved != 0 {
 			return
 		}
-		e.setStyle(id, styles[s])
+		e.setBase(id, styles[s])
 		e.setState(id, stateChecked, s > 0)
 		x := e.x(id)
 		x.states |= accessSelectable
