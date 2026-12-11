@@ -54,6 +54,9 @@ type Backend struct {
 	notifyAnswered  bool
 	notifyWaiting   []waitingNotification
 	notifyPreparing map[string]func()
+	// notifyCategories are the notification categories registered, by
+	// identifier: one for each set of actions shown.
+	notifyCategories map[string]id
 
 	stepping       int
 	quitAfterModal bool

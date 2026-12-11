@@ -598,6 +598,9 @@ func (b *Backend) Notification(id string) *platform.Notification {
 // does. It runs on the main thread, like the backends report it.
 func (b *Backend) ClickNotification(id string) { b.h.NotificationClicked(id) }
 
+// ActNotification chooses the action of a notification, as the user does.
+func (b *Backend) ActNotification(id, action string) { b.h.NotificationAction(id, action) }
+
 // Window is a fake native window. Scripts evaluated in it are recorded.
 type Window struct {
 	b    *Backend

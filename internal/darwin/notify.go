@@ -3,6 +3,8 @@
 package darwin
 
 import (
+	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
@@ -77,7 +79,14 @@ func registerNotificationDelegate() {
 		}),
 		method("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:", func(self id, _ objc.SEL, center, resp id, handler uintptr) {
 			ident := goString(send(send(send(send(resp, "notification"), "request"), "identifier"), "self"))
-			theBackend.runOnMain(func() { theBackend.h.NotificationClicked(ident) })
+			action := goString(send(resp, "actionIdentifier"))
+			switch action {
+			case "", "com.apple.UNNotificationDefaultActionIdentifier":
+				theBackend.runOnMain(func() { theBackend.h.NotificationClicked(ident) })
+			case "com.apple.UNNotificationDismissActionIdentifier":
+			default:
+				theBackend.runOnMain(func() { theBackend.h.NotificationAction(ident, action) })
+			}
 			callBlock(handler)
 		}),
 	})
@@ -171,6 +180,9 @@ func (b *Backend) addNotification(n *platform.Notification, done func(error)) {
 		if n.Group != "" {
 			send(content, "setThreadIdentifier:", uintptr(nsString(n.Group)))
 		}
+		if len(n.Actions) > 0 {
+			send(content, "setCategoryIdentifier:", uintptr(nsString(b.notificationCategory(n.Actions))))
+		}
 		if len(n.Image) > 0 && attachNotificationImage != nil {
 			done = attachNotificationImage(content, n.Image, done)
 		}
@@ -257,4 +269,43 @@ func (b *Backend) RemoveAllNotifications() {
 		send(center, "removeAllDeliveredNotifications")
 		send(center, "removeAllPendingNotificationRequests")
 	})
+}
+
+// notificationCategory registers, once, the category whose buttons are
+// actions, and returns its identifier. The center keeps one set of
+// categories, so each new one is added to those before it.
+func (b *Backend) notificationCategory(actions []platform.NotificationAction) string {
+	var key strings.Builder
+	key.WriteString("mygo")
+	for _, a := range actions {
+		fmt.Fprintf(&key, "|%s=%s", a.ID, a.Title)
+		if a.Destructive {
+			key.WriteString("!")
+		}
+	}
+	ident := key.String()
+	if b.notifyCategories[ident] != 0 {
+		return ident
+	}
+	if b.notifyCategories == nil {
+		b.notifyCategories = map[string]id{}
+	}
+	var objs []id
+	for _, a := range actions {
+		opts := uintptr(0)
+		if a.Destructive {
+			opts |= 1 << 1 // UNNotificationActionOptionDestructive
+		}
+		objs = append(objs, send(class("UNNotificationAction"), "actionWithIdentifier:title:options:",
+			uintptr(nsString(a.ID)), uintptr(nsString(a.Title)), opts))
+	}
+	cat := retain(send(class("UNNotificationCategory"), "categoryWithIdentifier:actions:intentIdentifiers:options:",
+		uintptr(nsString(ident)), uintptr(nsArray(objs...)), uintptr(nsArray()), 0))
+	b.notifyCategories[ident] = cat
+	all := make([]id, 0, len(b.notifyCategories))
+	for _, c := range b.notifyCategories {
+		all = append(all, c)
+	}
+	send(notificationCenter(), "setNotificationCategories:", uintptr(send(class("NSSet"), "setWithArray:", uintptr(nsArray(all...)))))
+	return ident
 }

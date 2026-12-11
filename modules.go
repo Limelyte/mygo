@@ -788,7 +788,9 @@ func (g *GlobalShortcutModule) RegisterWith(acc string, opts GlobalShortcutOptio
 		g.onKeys[id] = opts.OnKeys
 	}
 	g.mu.Unlock()
-	if err := onMainValue(func() error { return backend().RegisterHotkey(id, acc, platform.HotkeyOptions{Name: opts.ID, Description: opts.Description}) }); err != nil {
+	if err := onMainValue(func() error {
+		return backend().RegisterHotkey(id, acc, platform.HotkeyOptions{Name: opts.ID, Description: opts.Description})
+	}); err != nil {
 		g.mu.Lock()
 		if g.byKey[key] == id {
 			delete(g.byKey, key)
@@ -1136,6 +1138,20 @@ type NotificationOptions struct {
 	// the communication fails, it shows the ordinary notification.
 	// Other platforms ignore Sender. NewNotification copies it and Avatar.
 	Sender *NotificationSender
+	// Actions are buttons the notification offers, such as Archive and
+	// Mark as Read: Notification.OnAction hears which was chosen. macOS
+	// shows them when the notification is expanded or hovered; other
+	// platforms leave them out.
+	Actions []NotificationAction
+}
+
+// NotificationAction is a button of a notification.
+type NotificationAction struct {
+	// ID is what OnAction receives.
+	ID    string
+	Title string
+	// Destructive draws it as one that removes something.
+	Destructive bool
 }
 
 // NotificationSender is the sender of an incoming direct message.
@@ -1151,9 +1167,10 @@ type NotificationSender struct {
 
 // Notification is a desktop notification.
 type Notification struct {
-	id      string
-	opts    NotificationOptions
-	onClick listeners[func()]
+	id       string
+	opts     NotificationOptions
+	onClick  listeners[func()]
+	onAction listeners[func(string)]
 }
 
 var notifications struct {
@@ -1223,6 +1240,7 @@ func NewNotification(opts NotificationOptions) *Notification {
 		id = "mygo-" + randomText()
 	}
 	opts.Image = slices.Clone(opts.Image)
+	opts.Actions = slices.Clone(opts.Actions)
 	if len(opts.Image) > 0 {
 		notificationImagesOnce.Do(linkNotificationImages)
 	}
@@ -1295,6 +1313,9 @@ func (n *Notification) ShowContext(ctx context.Context) error {
 		if s := n.opts.Sender; s != nil {
 			note.Sender = &platform.NotificationSender{ID: s.ID, Name: s.Name, Avatar: s.Avatar}
 		}
+		for _, x := range n.opts.Actions {
+			note.Actions = append(note.Actions, platform.NotificationAction{ID: x.ID, Title: x.Title, Destructive: x.Destructive})
+		}
 		backend().ShowNotification(note, func(err error) {
 			complete(err, false)
 			if canceled {
@@ -1355,6 +1376,22 @@ func ClearNotifications() {
 
 // OnClick is called when the user clicks the notification.
 func (n *Notification) OnClick(fn func()) (off func()) { return n.onClick.add(fn, false) }
+
+// OnAction is called with an action's ID when the user chooses one of
+// the notification's Actions, on the main thread.
+func (n *Notification) OnAction(fn func(action string)) (off func()) {
+	return n.onAction.add(fn, false)
+}
+
+func notificationAction(id, action string) {
+	notifications.Lock()
+	n := notifications.byID[id]
+	notifications.Unlock()
+	if n != nil {
+		fire1(&n.onAction, action)
+	}
+	fire2(&App.onNotificationAction, id, action)
+}
 
 func notificationClicked(id string) {
 	notifications.Lock()

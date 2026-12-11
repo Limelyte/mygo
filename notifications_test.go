@@ -283,3 +283,24 @@ func TestAppNotificationClick(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// TestNotificationActions: a notification's actions reach the platform,
+// and the one chosen reaches its OnAction and then the app's, never its
+// OnClick.
+func TestNotificationActions(t *testing.T) {
+	var got []string
+	off := App.OnNotificationAction(func(id, action string) { got = append(got, "app "+id+" "+action) })
+	defer off()
+	n := showNotification(t, NotificationOptions{ID: "mail:7", Title: "Ada", Actions: []NotificationAction{
+		{ID: "archive", Title: "Archive"}, {ID: "read", Title: "Mark as Read"}, {ID: "trash", Title: "Delete", Destructive: true}}})
+	shown := fb.Notification("mail:7")
+	if shown == nil || len(shown.Actions) != 3 || shown.Actions[1].Title != "Mark as Read" || !shown.Actions[2].Destructive {
+		t.Fatalf("shown: %+v", shown)
+	}
+	n.OnClick(func() { got = append(got, "click") })
+	n.OnAction(func(a string) { got = append(got, "own "+a) })
+	onMain(func() { fb.ActNotification("mail:7", "archive") })
+	if !slices.Equal(got, []string{"own archive", "app mail:7 archive"}) {
+		t.Errorf("got %q", got)
+	}
+}

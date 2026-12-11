@@ -136,6 +136,18 @@ mygo.NewNotification(mygo.NotificationOptions{
 }).Show()
 ```
 
+`Actions` are buttons beside a click, such as Archive and Mark as Read,
+which macOS shows when the notification is hovered or expanded.
+`Notification.OnAction` hears the one chosen, and
+`App.OnNotificationAction` hears it with the notification's `ID`, also
+for one of an earlier run. Other platforms leave the buttons out:
+
+```go
+n := mygo.NewNotification(mygo.NotificationOptions{ID: "mail/" + msg.ID, Title: msg.From,
+	Actions: []mygo.NotificationAction{{ID: "archive", Title: "Archive"}, {ID: "read", Title: "Mark as Read"}}})
+n.OnAction(func(action string) { act(msg.ID, action) })
+```
+
 `Image` shows an image with the notification, the bytes of a PNG or JPEG,
 such as the cover of the track that started playing. macOS attaches it,
 as a thumbnail that grows as the notification expands; Linux gives the
