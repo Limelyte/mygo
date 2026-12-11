@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"math"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
@@ -17,7 +18,13 @@ type SwipeAction struct {
 	// Destructive, or else its Accent, when not set.
 	Color       style.Color
 	Destructive bool
-	OnTap       func()
+	// Leaves slides the row away before OnTap runs, as Mail's Archive
+	// and Trash: the face goes on past the row's edge, the action filling
+	// the row, and OnTap runs as it gets there. A list with MoveAnimation
+	// then closes the row's place. A row still there a moment later (its
+	// action kept it, or undid itself) slides back.
+	Leaves bool
+	OnTap  func()
 }
 
 // SwipeOptions are the actions a SwipeRow reveals.
@@ -70,6 +77,9 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 		s = &SwipeState{}
 	}
 	rest := s.offset()
+	// leaving is the side a Leaves action slid the face off toward, 0
+	// for none: the action keeps the whole row while the face is gone.
+	leaving := ui.NewSignal(0)
 	trailing := float32(len(o.Trailing)) * swipeActionWidth
 	leading := float32(len(o.Leading)) * swipeActionWidth
 	box := ui.Box().BaseStyle(style.Width(style.Fill), style.Overflow(style.Clip))
@@ -94,6 +104,9 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 	// it (TestSwipeRowFull), though a minimal memo in a style does.
 	full := func() bool {
 		sd := side.Get()
+		if l := leaving.Get(); l != 0 {
+			return sd == l
+		}
 		return o.Full && sd != 0 && abs(x()) > fullLine(width(), leading, trailing, sd)
 	}
 	ui.Watch(full, func(on, was bool) {
@@ -101,11 +114,29 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 			mygo.Haptics.Light()
 		}
 	})
-	run := func(a SwipeAction) {
-		s.Close()
-		if a.OnTap != nil {
-			a.OnTap()
+	run := func(a SwipeAction, sd int) {
+		if !a.Leaves || sd == 0 {
+			s.Close()
+			if a.OnTap != nil {
+				a.OnTap()
+			}
+			return
 		}
+		w := width()
+		if w <= 0 {
+			w = 400
+		}
+		leaving.Set(sd)
+		rest.Set(float32(sd) * w)
+		c.After(swipeLeave, func() {
+			if a.OnTap != nil {
+				a.OnTap()
+			}
+			c.After(swipeReturn, func() {
+				leaving.Set(0)
+				s.Close()
+			})
+		})
 	}
 	box.Children(func() {
 		// Only the side the face uncovers has its actions: the other's
@@ -162,7 +193,13 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 							}
 							return style.Of(style.Width(0), style.Grow(grow), style.Margin(0, m), ui.Animate(settleTransition()))
 						})).
-						Role(ui.RoleButton).Label(a.Label).OnClick(func() { run(a) })
+						Role(ui.RoleButton).Label(a.Label).OnClick(func() {
+						if end {
+							run(a, -1)
+						} else {
+							run(a, 1)
+						}
+					})
 					tile.Children(func() {
 						if a.Icon != nil {
 							ui.Icon(a.Icon).Style(style.Width(22), style.Height(22), style.NoShrink(true), style.TextColor(style.RGB(255, 255, 255)))
@@ -205,10 +242,10 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 			if w := width(); o.Full && w > 0 {
 				switch {
 				case at > fullLine(w, leading, trailing, 1) && len(o.Leading) > 0:
-					run(o.Leading[0])
+					run(o.Leading[0], 1)
 					return
 				case at < -fullLine(w, leading, trailing, -1) && len(o.Trailing) > 0:
-					run(o.Trailing[len(o.Trailing)-1])
+					run(o.Trailing[len(o.Trailing)-1], -1)
 					return
 				}
 			}
@@ -226,6 +263,14 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 	})
 	return box
 }
+
+// swipeLeave is how long a Leaves action's row takes to slide off before
+// the action runs; swipeReturn how long after it a row still there waits
+// to slide back.
+const (
+	swipeLeave  = 200 * time.Millisecond
+	swipeReturn = 600 * time.Millisecond
+)
 
 // fullSwipe is how far across its row a full swipe goes before letting go
 // runs the action at the edge.
