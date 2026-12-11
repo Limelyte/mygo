@@ -4,7 +4,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/egoist/mygo/internal/mobile/wire"
 	"github.com/egoist/mygo/internal/platform"
@@ -327,4 +329,33 @@ func (s secrets) DeleteSecret(service, account string) error {
 	var r wire.SecretDeleteReply
 	s.b.call(&wire.SecretDelete{Service: service, Account: account}, &r)
 	return errorOf(r.Error)
+}
+
+// Sessions (mygo.Session) on a phone: a store is the key the host knows
+// it by, which CreateWindow names. The host makes it with the first web
+// view naming it and drops it with the last, as WebKit keeps a store
+// while its web views live: an ephemeral store's data goes with its last
+// page, as on a desktop. Android's web views share one store.
+
+// dataStore is a session's store, by its key (wire.CreateWindow.Store).
+type dataStore struct{ key string }
+
+func (*dataStore) Close() {}
+
+// storeSeq numbers the ephemeral stores.
+var storeSeq atomic.Int64
+
+func (a appController) NewDataStore(opts platform.DataStoreOptions) (platform.DataStore, error) {
+	if opts.Ephemeral {
+		return &dataStore{key: "~" + strconv.FormatInt(storeSeq.Add(1), 10)}, nil
+	}
+	return &dataStore{key: opts.ID}, nil
+}
+
+// storeKey is the key of a web view's store, "" for the default one.
+func storeKey(s platform.DataStore) string {
+	if d, ok := s.(*dataStore); ok {
+		return d.key
+	}
+	return ""
 }

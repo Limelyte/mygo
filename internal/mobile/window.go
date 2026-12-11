@@ -114,7 +114,7 @@ func (b *Backend) makeWindow(opts *platform.WindowOptions, h platform.WindowHand
 		UserAgent: opts.UserAgent, UserAgentSuffix: opts.UserAgentSuffix, Inspectable: opts.DevTools,
 		Autoplay: opts.Autoplay, SwipeNavigation: opts.SwipeNavigation, PinchZoom: opts.PinchZoom,
 		NoBackgroundThrottling: opts.NoBackgroundThrottling, ScrollToContainer: opts.ScrollToContainer,
-		ViewType: viewType, ViewArgs: viewArgs,
+		ViewType: viewType, ViewArgs: viewArgs, Store: storeKey(opts.DataStore),
 	}
 	if parent != nil {
 		c.Parent = parent.id

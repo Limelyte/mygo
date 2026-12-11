@@ -207,6 +207,7 @@ class CreateWindowCall(
     @JvmField var parent: Long = 0L,
     @JvmField var viewType: String = "",
     @JvmField var viewArgs: String = "",
+    @JvmField var store: String = "",
 ) {
     constructor(r: WireReader) : this() {
         id = r.int()
@@ -228,6 +229,7 @@ class CreateWindowCall(
         parent = r.int()
         viewType = r.string()
         viewArgs = r.string()
+        store = r.string()
     }
 }
 
@@ -1365,7 +1367,7 @@ interface HostCalls {
     fun screen(): ScreenReply
     /** a line the app wrote to its standard output or error */
     fun log(c: LogCall)
-    /** the screen's content: a web view, or a surface for native UI */
+    /** the screen's content: a web view, or a surface for native UI. Store names the web view's website data store: "" the default one, "~N" ephemeral store N, else the UUID of a persistent one */
     fun createWindow(c: CreateWindowCall): CreateWindowReply
     /** the window's content presented its first frame */
     fun firstFrame(c: FirstFrameCall)

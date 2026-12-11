@@ -24,6 +24,7 @@ final class WebWindow: HostWindow, WKNavigationDelegate, WKUIDelegate {
             config.setURLSchemeHandler(SchemeHandler.shared, forURLScheme: s)
         }
         config.userContentController.add(messages, name: "mygo")
+        if !c.store.isEmpty { config.websiteDataStore = DataStores.store(c.store) }
         webView = WKWebView(frame: .zero, configuration: config)
         scrollToContainer = c.scrollToContainer && c.parent != 0
         super.init(id: id)
@@ -425,5 +426,24 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     static func fail(_ req: Int, _ message: String) {
         tasks.removeValue(forKey: req)?.didFailWithError(NSError(domain: "mygo", code: 1, userInfo: [NSLocalizedDescriptionKey: message]))
         urls[req] = nil
+    }
+}
+
+/// The website data stores of sessions (mygo.Session) other than the
+/// default one, by the key Go names them by: "~N" an ephemeral store,
+/// else the UUID of a persistent one. A store lives while its web views
+/// do, which hold it; the table holds it weakly, so an ephemeral store's
+/// data goes with its last page.
+enum DataStores {
+    private static let stores = NSMapTable<NSString, WKWebsiteDataStore>.strongToWeakObjects()
+
+    static func store(_ key: String) -> WKWebsiteDataStore {
+        if let s = stores.object(forKey: key as NSString) { return s }
+        var s = WKWebsiteDataStore.nonPersistent()
+        if !key.hasPrefix("~"), let id = UUID(uuidString: key) {
+            if #available(iOS 17.0, *) { s = WKWebsiteDataStore(forIdentifier: id) }
+        }
+        stores.setObject(s, forKey: key as NSString)
+        return s
     }
 }
