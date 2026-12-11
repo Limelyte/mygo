@@ -113,3 +113,77 @@ func TestSwipeRowFull(t *testing.T) {
 		t.Errorf("open left on a narrow row: Trash %v wide", trash.W)
 	}
 }
+
+// A Leaves action's full swipe slides the row away and runs it as the
+// row gets past its edge, as Mail's archive; a row still there after
+// slides back. A tap on the action does the same.
+func TestSwipeRowLeaves(t *testing.T) {
+	var s SwipeState
+	var ran []string
+	gone := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Show(func() bool { return !gone.Get() }, func() {
+			SwipeRow(&s, SwipeOptions{Rounded: true, Full: true,
+				Trailing: []SwipeAction{
+					{Label: "Flag", OnTap: func() { ran = append(ran, "Flag") }},
+					{Label: "Archive", Leaves: true, OnTap: func() { ran = append(ran, "Archive") }},
+				},
+			}, func() { ui.Text("Face").Style(style.Height(80), style.Width(style.Fill)) })
+		})
+	}, 350, 200)
+	face := func() float32 { r, _ := tt.Find("Face"); return r.X }
+	tt.FingerDown(ui.Point{X: 340, Y: 40})
+	for i := 1; i <= 8; i++ {
+		tt.FingerMove(ui.Point{X: 340 - 38*float32(i), Y: 40})
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.FingerUp(ui.Point{X: 36, Y: 40})
+	tt.Advance(16 * time.Millisecond)
+	if len(ran) != 0 {
+		t.Fatalf("ran %v as the finger lifted, before the row left", ran)
+	}
+	// It runs once the row is off its edge, the action filling the row.
+	for len(ran) == 0 && face() > -400 {
+		tt.Advance(16 * time.Millisecond)
+		if len(ran) == 0 {
+			if a, _ := tt.Find("Archive"); a.W < 250 {
+				t.Errorf("leaving, Archive is %v wide", a.W)
+			}
+		}
+		if x := face(); len(ran) == 1 && x > -330 {
+			t.Errorf("ran with the face at %v, still on the row", x)
+		}
+	}
+	advance(tt, 100*time.Millisecond)
+	if len(ran) != 1 || ran[0] != "Archive" {
+		t.Fatalf("after leaving, ran %v", ran)
+	}
+	// Still there: it comes back.
+	advance(tt, 1500*time.Millisecond)
+	if x := face(); x < -1 || x > 1 || ui.Untrack(s.Open) {
+		t.Errorf("a row still there stays away: face at %v", x)
+	}
+	// A tap on an open row's Archive leaves too; Flag does not.
+	swipe(tt, ui.Point{X: 340, Y: 40}, ui.Point{X: 150, Y: 40})
+	tt.Click("Flag")
+	advance(tt, 100*time.Millisecond)
+	if len(ran) != 2 || ran[1] != "Flag" {
+		t.Fatalf("tapped Flag: ran %v", ran)
+	}
+	advance(tt, time.Second)
+	swipe(tt, ui.Point{X: 340, Y: 40}, ui.Point{X: 150, Y: 40})
+	tt.Click("Archive")
+	tt.Advance(16 * time.Millisecond)
+	if len(ran) != 2 {
+		t.Errorf("tapped Archive: ran %v at once", ran)
+	}
+	advance(tt, 250*time.Millisecond)
+	if x := face(); x > -300 {
+		t.Errorf("tapped Archive: face at %v", x)
+	}
+	gone.Set(true) // the list takes it
+	advance(tt, time.Second)
+	if len(ran) != 3 || tt.HasText("Face") {
+		t.Errorf("tapped Archive: ran %v", ran)
+	}
+}
