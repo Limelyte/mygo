@@ -1,6 +1,8 @@
 package mobile
 
 import (
+	"math"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -91,8 +93,8 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 	// A function, not a memo: the tiles' styles did not follow a memo of
 	// it (TestSwipeRowFull), though a minimal memo in a style does.
 	full := func() bool {
-		w := width()
-		return o.Full && w > 0 && side.Get() != 0 && abs(x()) > w*fullSwipe
+		sd := side.Get()
+		return o.Full && sd != 0 && abs(x()) > fullLine(width(), leading, trailing, sd)
 	}
 	ui.Watch(full, func(on, was bool) {
 		if on != was && d.dragging.Peek() {
@@ -202,10 +204,10 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 			at := rest.Peek() + pos
 			if w := width(); o.Full && w > 0 {
 				switch {
-				case at > w*fullSwipe && len(o.Leading) > 0:
+				case at > fullLine(w, leading, trailing, 1) && len(o.Leading) > 0:
 					run(o.Leading[0])
 					return
-				case at < -w*fullSwipe && len(o.Trailing) > 0:
+				case at < -fullLine(w, leading, trailing, -1) && len(o.Trailing) > 0:
 					run(o.Trailing[len(o.Trailing)-1])
 					return
 				}
@@ -228,6 +230,20 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 // fullSwipe is how far across its row a full swipe goes before letting go
 // runs the action at the edge.
 const fullSwipe = 0.6
+
+// fullLine is how far a full swipe toward side goes on a row w wide: most
+// of the row, and well past where it rests open, so a row narrower than
+// its actions and more opens before it runs one.
+func fullLine(w, leading, trailing float32, side int) float32 {
+	open := leading
+	if side < 0 {
+		open = trailing
+	}
+	if w <= 0 {
+		return float32(math.Inf(1))
+	}
+	return min(max(w*fullSwipe, open+64), w*0.92)
+}
 
 // cover is how a SwipeRow's actions leave as its face closes over them:
 // with the face's spring (settleTransition), clipped from the face's side.

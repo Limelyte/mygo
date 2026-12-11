@@ -101,4 +101,15 @@ func TestSwipeRowFull(t *testing.T) {
 	if len(ran) != 2 || !ui.Untrack(s.Open) {
 		t.Errorf("a short swipe right: ran %v, open %v", ran, ui.Untrack(s.Open))
 	}
+	// Three actions are more than most of a narrow row: resting open, it
+	// shows them all, and a swipe that far runs none.
+	s.Close()
+	advance(tt, time.Second)
+	swipe(tt, ui.Point{X: 340, Y: 40}, ui.Point{X: 80, Y: 40})
+	if len(ran) != 2 || !tt.HasText("Trash") || !tt.HasText("Flag") {
+		t.Errorf("open left on a narrow row: ran %v, texts %q", ran, tt.Texts())
+	}
+	if trash, _ := tt.Find("Trash"); trash.W < 40 {
+		t.Errorf("open left on a narrow row: Trash %v wide", trash.W)
+	}
 }
