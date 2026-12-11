@@ -118,3 +118,21 @@ func TestColorPickerBudget(t *testing.T) {
 		t.Errorf("a move of a drag made %d elements", n)
 	}
 }
+
+// An opaque picker has no slider of opacity, and a color typed with one
+// is set opaque.
+func TestOpaqueColorPicker(t *testing.T) {
+	color := NewSignal(style.Hex("#3b82f6"))
+	tt := NewTester(func() { OpaqueColorPicker(color) }, 400, 500)
+	for _, n := range tt.Access().Nodes {
+		if n.Role == RoleSlider && n.Label == "Opacity" {
+			t.Fatal("an opaque picker shows the slider of opacity")
+		}
+	}
+	tt.Click("Hex")
+	tt.Key(Cmd, KeyA)
+	tt.Type("#00ff0080")
+	if c := color.Peek(); c != style.Hex("#00ff00") {
+		t.Fatalf("typed #00ff0080: %v, not opaque", hexOf(c))
+	}
+}

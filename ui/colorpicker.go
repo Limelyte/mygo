@@ -135,6 +135,20 @@ func colorLooks() *colorLook {
 //	tint := ui.NewSignal(s.Hex("#e11d48"))
 //	ui.ColorPicker(tint)
 func ColorPicker(color *Signal[style.Color]) Element {
+	return colorPicker(color, false)
+}
+
+// OpaqueColorPicker returns a ColorPicker without the slider of opacity,
+// for a color that is always opaque, as a label's or an account's: the
+// colors it sets are opaque, and so are those typed in hex.
+//
+//	tint := ui.NewSignal(s.Hex("#14857a"))
+//	ui.OpaqueColorPicker(tint)
+func OpaqueColorPicker(color *Signal[style.Color]) Element {
+	return colorPicker(color, true)
+}
+
+func colorPicker(color *Signal[style.Color], opaque bool) Element {
 	c := cur()
 	e := c.e
 	f := c.formatsOf()
@@ -152,6 +166,9 @@ func ColorPicker(color *Signal[style.Color]) Element {
 	panel := c.add(kindBox).baseStyle(colorLooks().colorPickerStyle).Role(RoleGroup)
 	choose := func(x hsva) {
 		x = x.clamp()
+		if opaque {
+			x.a = 1
+		}
 		hsv.Set(x)
 		was := set
 		set = x.color()
@@ -239,16 +256,18 @@ func ColorPicker(color *Signal[style.Color]) Element {
 				p.FillGradient(Rect{r.X + w*float32(i), r.Y, w + 0.5, r.H}, LinearGradient{From: hues[i], To: hues[i+1], Angle: 90}, 0)
 			}
 		})
-		channelSlider(c, "Opacity", 1, func() float64 { return hsv.Get().a }, func(a float64) {
-			x := hsv.Peek()
-			x.a = a
-			choose(x)
-		}, func(p *Painter, r Rect) {
-			x := hsv.Peek()
-			opaque := hsva{x.h, x.s, x.v, 1}.color()
-			checkers(p, r, 6)
-			p.FillGradient(r, LinearGradient{From: opaque.Alpha(0), To: opaque, Angle: 90}, 0)
-		})
+		if !opaque {
+			channelSlider(c, "Opacity", 1, func() float64 { return hsv.Get().a }, func(a float64) {
+				x := hsv.Peek()
+				x.a = a
+				choose(x)
+			}, func(p *Painter, r Rect) {
+				x := hsv.Peek()
+				solid := hsva{x.h, x.s, x.v, 1}.color()
+				checkers(p, r, 6)
+				p.FillGradient(r, LinearGradient{From: solid.Alpha(0), To: solid, Angle: 90}, 0)
+			})
+		}
 		// The color, and its hex.
 		Row().Style(colorLooks().colorRowStyle).Children(func() {
 			chip := Box().Style(colorLooks().colorChipStyle).Draw(func(p *Painter, r Rect) {
