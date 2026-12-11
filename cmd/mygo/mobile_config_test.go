@@ -688,6 +688,14 @@ func TestIOSIdentifier(t *testing.T) {
 	if got := c.forIOS().Identifier; got != "dev.example.app" {
 		t.Errorf("without ios.identifier, iOS's is %q", got)
 	}
+	// ios.icon is iOS's icon; the other platforms keep icon.
+	c.Icon, c.IOS.Icon = "resources/icon.png", "resources/icon-ios.png"
+	if got := c.forIOS().Icon; got != "resources/icon-ios.png" {
+		t.Errorf("iOS's icon %q", got)
+	}
+	if c.Icon != "resources/icon.png" || c.forAndroid().Icon != "resources/icon.png" {
+		t.Errorf("the other platforms' icon became %q", c.Icon)
+	}
 	for _, id := range []string{"app", "com.example_app", "com..example", "com.example.", "com.exämple"} {
 		writeBytes(t, filepath.Join(dir, jsonConfig), []byte(`{"ios": {"identifier": "`+id+`"}}`))
 		if _, err := loadConfig(dir); err == nil || !strings.Contains(err.Error(), "ios.identifier") {

@@ -279,6 +279,11 @@ type IOS struct {
 	// the app it replaces. iOS builds and their development app
 	// ("<identifier>.dev") use it; the other platforms the identifier.
 	Identifier string `json:"identifier"`
+	// Icon is the iOS app's icon, a 1024 px square PNG, in place of icon:
+	// iOS rounds its corners and takes no transparency, so an icon drawn
+	// for macOS (a tile with a margin and a shadow) shows small on a
+	// white square there. iOS builds and their development app use it.
+	Icon string `json:"icon"`
 	// MinimumSystemVersion is the oldest iOS version supported (default
 	// "17.0").
 	MinimumSystemVersion string `json:"minimumSystemVersion"`
@@ -772,11 +777,16 @@ func (c *Config) forAndroid() *Config {
 // forIOS is the configuration of the iOS app: its identifier is
 // ios.identifier, when it is set.
 func (c *Config) forIOS() *Config {
-	if c.IOS.Identifier == "" {
+	if c.IOS.Identifier == "" && c.IOS.Icon == "" {
 		return c
 	}
 	d := *c
-	d.Identifier = c.IOS.Identifier
+	if c.IOS.Identifier != "" {
+		d.Identifier = c.IOS.Identifier
+	}
+	if c.IOS.Icon != "" {
+		d.Icon = c.IOS.Icon
+	}
 	return &d
 }
 

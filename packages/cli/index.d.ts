@@ -348,6 +348,8 @@ export interface WindowsPackageIdentity {
 export interface IOSConfig {
   /** The iOS app's bundle identifier, in place of `identifier`, for an app whose bundle identifier was settled before: iOS builds and their development app use it (default: `identifier`). */
   identifier?: string;
+  /** The iOS app's icon, a 1024 px square PNG, in place of `icon`: iOS rounds its corners and takes no transparency, so an icon drawn for macOS shows small on white there. */
+  icon?: string;
   /** The oldest iOS the app runs on (default: `17.0`). */
   minimumSystemVersion?: string;
   /** The ID of the Apple developer team that signs the app for devices. */
