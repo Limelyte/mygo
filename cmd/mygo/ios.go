@@ -961,6 +961,17 @@ func (p *profile) appIDPrefix() string {
 	return prefix
 }
 
+// iCloudEntitlements are a profile's iCloud entitlements, which the app is
+// never signed with.
+var iCloudEntitlements = []string{
+	"com.apple.developer.icloud-container-identifiers",
+	"com.apple.developer.icloud-container-development-container-identifiers",
+	"com.apple.developer.icloud-container-environment",
+	"com.apple.developer.icloud-services",
+	"com.apple.developer.ubiquity-container-identifiers",
+	"com.apple.developer.ubiquity-kvstore-identifier",
+}
+
 // signingEntitlements are those the app is signed with: the profile's, whose
 // wildcards become the app's identifier and domains.
 func (p *profile) signingEntitlements(c *Config) (map[string]any, error) {
@@ -977,6 +988,13 @@ func (p *profile) signingEntitlements(c *Config) (map[string]any, error) {
 				return nil, fmt.Errorf("a plugin of the app needs the entitlement %s, which %q has not: turn on its capability for %s at developer.apple.com, then make the profile again", k, p.name, c.Identifier)
 			}
 		}
+	}
+	// iCloud, which the app does not use: a profile made with the
+	// capability on lists wildcards (icloud-services "*", the kvstore's
+	// TEAM.*, development containers) that App Store Connect turns down in
+	// a signature (ITMS-90045, 90046, 90211).
+	for _, k := range iCloudEntitlements {
+		delete(ent, k)
 	}
 	delete(ent, associatedDomainsKey)
 	if domains := c.IOS.associatedDomains(); len(domains) > 0 {

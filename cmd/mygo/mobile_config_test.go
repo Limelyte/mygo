@@ -433,6 +433,9 @@ func TestSigningEntitlements(t *testing.T) {
 		"keychain-access-groups":              []any{"TEAM.*"},
 		associatedDomainsKey:                  "*",
 		"com.apple.developer.team-identifier": "TEAM",
+		"com.apple.developer.icloud-services": "*",
+		"com.apple.developer.icloud-container-development-container-identifiers": []any{},
+		"com.apple.developer.ubiquity-kvstore-identifier":                        "TEAM.*",
 	}}
 	c := &Config{Identifier: "com.example.app"}
 	ent, err := p.signingEntitlements(c)
@@ -445,6 +448,12 @@ func TestSigningEntitlements(t *testing.T) {
 	// The profile's wildcard is what it allows, not what the app claims.
 	if _, ok := ent[associatedDomainsKey]; ok {
 		t.Errorf("no domains asked for: %v", ent)
+	}
+	// iCloud's wildcards, which App Store Connect turns down, are left out.
+	for _, k := range iCloudEntitlements {
+		if _, ok := ent[k]; ok {
+			t.Errorf("%s signed: %v", k, ent)
+		}
 	}
 	if p.entitlements["application-identifier"] != "TEAM.*" {
 		t.Error("the profile's own changed")
