@@ -1,6 +1,18 @@
 import UIKit
 import UserNotifications
 
+/// A push that woke the app in the background is done when Go says so
+/// (finish), or after 25 seconds: iOS gives some 30 and suspends the app
+/// once told, so the app keeps running for the work the push asks for.
+/// Main thread only.
+private var pushFinishers: [(UIBackgroundFetchResult) -> Void] = []
+
+private func finishPushes() {
+    let all = pushFinishers
+    pushFinishers = []
+    for f in all { f(.newData) }
+}
+
 final class PushPlugin: MyGoPlugin {
     private var waiting: PluginReply?
     private var lastMessage = ""
@@ -31,6 +43,9 @@ final class PushPlugin: MyGoPlugin {
                     UIApplication.shared.registerForRemoteNotifications()
                 }
             }
+        case "finish":
+            finishPushes()
+            reply(.success(nil))
         case "listenOpened":
             listening = true
             for o in opened { PluginHost.emit("push", "opened", o) }
@@ -76,7 +91,8 @@ final class PushPlugin: MyGoPlugin {
 extension AppDelegate {
     func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any],
                      fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+        pushFinishers.append(done)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finishPushes() }
         PluginHost.applicationEvent(.pushMessage(info))
-        done(.newData)
     }
 }

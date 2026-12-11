@@ -52,8 +52,16 @@ func OnToken(fn func(token string)) (off func()) {
 }
 
 // OnMessage calls fn on the main thread as a push arrives while the app runs,
-// with what it carries, as JSON.
+// with what it carries, as JSON. On iOS a silent push (content-available)
+// also wakes a suspended app for it: the app keeps running until Finish, or
+// 25 seconds, so do the work the push asks for, then call Finish.
 func OnMessage(fn func(data []byte)) (off func()) { return mygo.Native(pluginID).On("message", fn) }
+
+// Finish tells iOS the work that pushes woke the app for is done, so it may
+// suspend the app again. Android has nothing to finish.
+func Finish(ctx context.Context) error {
+	return mygo.Native(pluginID).Call(ctx, "finish", nil, nil)
+}
 
 // OnOpened calls fn on the main thread as the user taps a push's notification, with
 // what it carries, as JSON: also the tap that launched the app, once this listens,
