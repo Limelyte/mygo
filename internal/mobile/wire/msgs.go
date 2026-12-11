@@ -318,7 +318,7 @@ func (m *Log) Encode(w *Writer) {
 // Wait reports whether the caller waits for the host to run it.
 func (*Log) Wait() bool { return false }
 
-// CreateWindow is the screen's content: a web view, or a surface for native UI.
+// CreateWindow is the screen's content: a web view, or a surface for native UI. Store names the web view's website data store: "" the default one, "~N" ephemeral store N, else the UUID of a persistent one.
 type CreateWindow struct {
 	ID                     int
 	Surface                bool
@@ -339,6 +339,7 @@ type CreateWindow struct {
 	Parent                 int
 	ViewType               string
 	ViewArgs               string
+	Store                  string
 }
 
 func (m *CreateWindow) Encode(w *Writer) {
@@ -362,6 +363,7 @@ func (m *CreateWindow) Encode(w *Writer) {
 	w.Int(m.Parent)
 	w.String(m.ViewType)
 	w.String(m.ViewArgs)
+	w.String(m.Store)
 }
 
 // Wait reports whether the caller waits for the host to run it.

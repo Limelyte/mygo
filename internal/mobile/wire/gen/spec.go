@@ -39,7 +39,7 @@ var calls = []msg{
 	}},
 	{name: "Log", doc: "a line the app wrote to its standard output or error", args: []field{f("Error", "bool"), f("Line", "string")}},
 
-	{name: "CreateWindow", doc: "the screen's content: a web view, or a surface for native UI", wait: true,
+	{name: "CreateWindow", doc: "the screen's content: a web view, or a surface for native UI. Store names the web view's website data store: \"\" the default one, \"~N\" ephemeral store N, else the UUID of a persistent one", wait: true,
 		args: []field{
 			f("ID", "int"), f("Surface", "bool"), f("OwnScene", "bool"), f("Background", "int"), f("HasBackground", "bool"),
 			f("Schemes", "strings"), f("Scripts", "strings"), f("ScriptFlags", "strings"),
@@ -47,6 +47,7 @@ var calls = []msg{
 			f("Autoplay", "bool"), f("SwipeNavigation", "bool"), f("PinchZoom", "bool"), f("NoBackgroundThrottling", "bool"),
 			f("ScrollToContainer", "bool"),
 			f("Parent", "int"), f("ViewType", "string"), f("ViewArgs", "string"),
+			f("Store", "string"),
 		},
 		reply: []field{f("Error", "string"), f("Layer", "int")}},
 	{name: "FirstFrame", doc: "the window's content presented its first frame", args: []field{f("ID", "int")}},

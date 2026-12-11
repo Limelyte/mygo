@@ -574,7 +574,7 @@ func (f *fingers) releaseCaught(was *touchPan) {
 func (f *fingers) overScroller(x, y float32) bool {
 	e := f.e
 	for id := e.deepHit(Point{x, y}); id != 0; id = e.n(id).parent {
-		if xe := e.ext[id]; xe != nil && xe.onPointer != nil && e.n(id).flags&flagDisabled == 0 {
+		if xe := e.ext[id]; xe != nil && xe.onPointer != nil && e.n(id).flags&flagDisabled == 0 && !e.selectsText(id) {
 			return false
 		}
 		if v, h := f.scrollsAlong(id); v || h {
@@ -654,6 +654,11 @@ func (f *fingers) dragsPress(axis panAxes) bool {
 	}
 	if xe.touch != nil && xe.touch.drags != 0 {
 		return xe.touch.drags&axis != 0
+	}
+	if e.selectsText(p) {
+		// A mouse drags a selection across text; a finger scrolls the
+		// page it is on.
+		return false
 	}
 	n := e.n(p)
 	crosswise := axis == panY && n.w > n.h || axis == panX && n.h > n.w
@@ -1505,3 +1510,19 @@ const (
 	panX panAxes = 1 << iota
 	panY
 )
+
+// selectsText reports whether id is text a mouse selects by dragging
+// across it, not a text input: a Selectable text, a text of a Selectable
+// container, or the container. A finger scrolls over it, as over any
+// content.
+func (e *engine) selectsText(id nodeID) bool {
+	n := e.n(id)
+	if n.flags&flagTextInput != 0 {
+		return false
+	}
+	xe := e.ext[id]
+	if tn, ok := xe.widgetOf().(*textNode); ok {
+		return tn.selectable || e.scopeOfText(id) != nil
+	}
+	return xe.scoped() != nil
+}

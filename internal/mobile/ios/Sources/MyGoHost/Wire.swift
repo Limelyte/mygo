@@ -188,6 +188,7 @@ public struct CreateWindowCall {
     public var parent: Int = 0
     public var viewType: String = ""
     public var viewArgs: String = ""
+    public var store: String = ""
     public init() {}
     init(_ r: inout WireReader) {
         id = r.int()
@@ -209,6 +210,7 @@ public struct CreateWindowCall {
         parent = r.int()
         viewType = r.string()
         viewArgs = r.string()
+        store = r.string()
     }
 }
 
@@ -1348,7 +1350,7 @@ public protocol HostCalls: AnyObject {
     func screen() -> ScreenReply
     /// a line the app wrote to its standard output or error
     func log(_ c: LogCall)
-    /// the screen's content: a web view, or a surface for native UI
+    /// the screen's content: a web view, or a surface for native UI. Store names the web view's website data store: "" the default one, "~N" ephemeral store N, else the UUID of a persistent one
     func createWindow(_ c: CreateWindowCall) -> CreateWindowReply
     /// the window's content presented its first frame
     func firstFrame(_ c: FirstFrameCall)
