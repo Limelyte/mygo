@@ -67,6 +67,28 @@ func TestSwipeRowFull(t *testing.T) {
 	var s SwipeState
 	var ran []string
 	tt := ui.NewTester(mailRow(&s, true, &ran), 350, 200)
+	// Held past the line, the edge's action takes the room.
+	tt.FingerDown(ui.Point{X: 340, Y: 40})
+	for i := 1; i <= 8; i++ {
+		tt.FingerMove(ui.Point{X: 340 - 40*float32(i), Y: 40})
+		tt.Advance(16 * time.Millisecond)
+	}
+	advance(tt, time.Second)
+	archive, _ := tt.Find("Archive")
+	trash, _ := tt.Find("Trash")
+	if archive.W < 250 || trash.W > 1 {
+		t.Errorf("held past the line: Archive %v wide, Trash %v", archive.W, trash.W)
+	}
+	tt.FingerMove(ui.Point{X: 300, Y: 40})
+	advance(tt, time.Second)
+	if archive, _ = tt.Find("Archive"); archive.W > 60 {
+		t.Errorf("back short of the line: Archive %v wide", archive.W)
+	}
+	tt.FingerUp(ui.Point{X: 300, Y: 40})
+	advance(tt, 2*time.Second)
+	s.Close()
+	advance(tt, time.Second)
+	ran = nil
 	swipe(tt, ui.Point{X: 340, Y: 40}, ui.Point{X: 20, Y: 40})
 	if len(ran) != 1 || ran[0] != "Archive" || ui.Untrack(s.Open) {
 		t.Errorf("full swipe left: ran %v, open %v", ran, ui.Untrack(s.Open))

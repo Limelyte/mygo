@@ -88,11 +88,13 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 	})
 	// full says a drag went far enough that letting go runs the action
 	// at the edge, which then takes the whole room.
-	full := ui.NewMemo(func() bool {
+	// A function, not a memo: the tiles' styles did not follow a memo of
+	// it (TestSwipeRowFull), though a minimal memo in a style does.
+	full := func() bool {
 		w := width()
 		return o.Full && w > 0 && side.Get() != 0 && abs(x()) > w*fullSwipe
-	})
-	ui.Watch(full.Get, func(on, was bool) {
+	}
+	ui.Watch(full, func(on, was bool) {
 		if on != was && d.dragging.Peek() {
 			mygo.Haptics.Light()
 		}
@@ -153,7 +155,7 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 							if o.Rounded {
 								m = swipeTileInset / 2
 							}
-							if full.Get() && i != edge {
+							if full() && i != edge {
 								grow, m = 0, 0
 							}
 							return style.Of(style.Width(0), style.Grow(grow), style.Margin(0, m), ui.Animate(settleTransition()))
