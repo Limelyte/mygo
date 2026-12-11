@@ -87,3 +87,15 @@ func (t *Tester) Magnifier() (Point, bool) {
 	}
 	return Point{}, false
 }
+
+// TouchLikeIOS makes fingers in every Tester behave as on iOS, until the
+// function it returns undoes it: scrolling bounces at its ends and a
+// finger from a screen's edge goes back in a Router, as they do only on
+// iOS. Tests elsewhere get the platform they run on.
+//
+//	t.Cleanup(ui.TouchLikeIOS())
+func TouchLikeIOS() (undo func()) {
+	old := overscrollKind
+	overscrollKind = overscrollBounce
+	return func() { overscrollKind = old }
+}
