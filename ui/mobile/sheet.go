@@ -25,6 +25,26 @@ type SheetOptions struct {
 	Background style.Color
 	// Label names it for assistive technology.
 	Label string
+	// MaxWidth is how wide it may be on a wide window (700 points or
+	// more, an iPad's): no wider, centered, as iPadOS sets a sheet in from
+	// the edges. 600 when not set; a narrow window's sheet is its width.
+	MaxWidth float32
+}
+
+// wideWindow is the narrowest window whose sheets are set in from its
+// sides: an iPad's, or a Mac's.
+const wideWindow = 700
+
+// sheetInset is how far in from each side a window w wide sets a sheet no
+// wider than maxW (600 when 0).
+func sheetInset(w, maxW float32) float32 {
+	if maxW <= 0 {
+		maxW = 600
+	}
+	if w < wideWindow {
+		return 0
+	}
+	return max(0, (w-maxW)/2)
 }
 
 // closing is how long a sheet or a drawer takes to go, before it leaves
@@ -107,6 +127,7 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	}
 	d := newDrag(c, style.Vertical)
 	safe := c.SafeArea()
+	win := c.Size()
 	ui.Show(shown, func() {
 		ui.Overlay(func() {
 			var panel ui.Element
@@ -120,7 +141,8 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 			})).Modal().OverlayShortcut(0, ui.KeyEscape, dismiss).OnClick(dismiss)
 			back.Children(func() {
 				panel = ui.Column().Style(style.Dynamic(func() style.Attr {
-					return style.Of(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(style.Percent(tall()*100)),
+					in := sheetInset(win.Get().Width, o.MaxWidth)
+					return style.Of(style.Position(style.Absolute), style.Left(in), style.Right(in), style.Bottom(0), style.Height(style.Percent(tall()*100)),
 						style.Background(bg), style.Radius(overlayRadius()), style.Shadow(style.BoxShadow{Y: -2, Blur: 16, Color: style.RGBA(0, 0, 0, 0.18)}),
 						style.Y(d.at.Get()), style.TranslatePercent(0, rest(detent.Get())), style.Scale(1), ui.Animate(d.transition()))
 				})).Role(ui.RoleDialog).Label(o.Label).OnClick(func() {}) // clicks in it stay in it
@@ -208,7 +230,7 @@ func ActionSheet(open *ui.Signal[bool], o ActionSheetOptions, actions ...Action)
 		o.Cancel = "Cancel"
 	}
 	if Current() == Cupertino {
-		Sheet(open, SheetOptions{Detents: []float32{0.6}, NoGrabber: true, Background: style.Transparent, Label: o.Title}, func() {
+		Sheet(open, SheetOptions{Detents: []float32{0.6}, NoGrabber: true, Background: style.Transparent, Label: o.Title, MaxWidth: 420}, func() {
 			ui.Column().Style(style.Padding(0, 8, 8, 8), style.Gap(8), style.Grow(1), style.Justify(style.End)).Children(func() {
 				ui.Column().Style(style.Background(style.Palette.Surface), style.Radius(14), style.Overflow(style.Clip)).Children(func() {
 					if o.Title != "" || o.Message != "" {

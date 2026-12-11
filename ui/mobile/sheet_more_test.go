@@ -56,3 +56,24 @@ func TestSheetReopens(t *testing.T) {
 		t.Errorf("reopened: open %v, its content shows at %v", open.Peek(), y)
 	}
 }
+
+// On a wide window (an iPad's) a sheet is set in from the sides, no wider
+// than its MaxWidth, centered; on a narrow one it is the window's width.
+func TestSheetWide(t *testing.T) {
+	open := ui.NewSignal(true)
+	tt, _ := sheetTester(open, []float32{0.5})
+	advance(tt, 2*time.Second)
+	if r, _ := tt.Find("content"); r.W < 390 {
+		t.Errorf("narrow: content %v wide of 400", r.W)
+	}
+	tt.Resize(1180, 820)
+	tt.Frame()
+	advance(tt, 2*time.Second)
+	r, ok := tt.Find("content")
+	if !ok || r.W > 600 || r.W < 560 || r.X < 280 || r.X > 300 {
+		t.Errorf("wide: content at %+v, want 600 wide at 290", r)
+	}
+	if got := sheetInset(1180, 420); got != 380 {
+		t.Errorf("an action sheet's inset %v, want 380", got)
+	}
+}
