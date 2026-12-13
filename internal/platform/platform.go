@@ -640,6 +640,24 @@ type UserScript struct {
 	AllFrames bool
 }
 
+// Zoomer is a Window that can show growing out of a rectangle on the
+// screen and close shrinking into one, as a Mac app's window does, from a
+// picture of its content: width by height premultiplied RGBA pixels, the
+// size of its content in pixels. Rectangles are in screen coordinates, as
+// Bounds. Only macOS has it.
+type Zoomer interface {
+	// ZoomIn plays the window, still hidden, growing out of from, and
+	// calls show once the picture fills the window's place, to show the
+	// window itself there. It reports false when it plays nothing
+	// (Reduce Motion is on), and then never calls show.
+	ZoomIn(from Rect, width, height int, rgba []byte, show func()) bool
+	// ZoomOut puts the picture over the window, the same, and returns
+	// play: after the window closes, play(true) shrinks the picture into
+	// to and takes it away; play(false), for a window that stayed open,
+	// takes it away at once. It returns nil when it plays nothing.
+	ZoomOut(to Rect, width, height int, rgba []byte) (play func(closed bool))
+}
+
 // Window is a native window hosting a webview.
 type Window interface {
 	// Handle returns the native window (NSWindow*, GtkWindow*, HWND).

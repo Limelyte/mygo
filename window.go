@@ -1069,6 +1069,46 @@ func (w *Window) show() {
 	}
 }
 
+// ShowFrom shows and focuses the window growing out of from, a rectangle
+// on the screen in the coordinates of Bounds, as a Mac app's window grows
+// out of what asked for it: a reply out of the Reply button. Make the
+// window Hidden, then call ShowFrom in place of Show. Where the system
+// has no such motion (only macOS has it), or Reduce Motion is on, it is
+// Show.
+func (w *Window) ShowFrom(from Rectangle) { onMain(func() { w.showFrom(from) }) }
+
+func (w *Window) showFrom(from Rectangle) {
+	z, ok := w.native.(platform.Zoomer)
+	if !ok || backgroundShow || w.conn == nil || w.conn.Capture == nil || w.native.IsVisible() {
+		w.show()
+		return
+	}
+	w.showLater = false
+	width, height, pix := w.conn.Capture()
+	if width == 0 || height == 0 || !z.ZoomIn(platform.Rect(from), width, height, pix, w.show) {
+		w.show()
+	}
+}
+
+// CloseInto closes the window as Close does, shrinking it into to, a
+// rectangle on the screen in the coordinates of Bounds: a sent reply into
+// its row of the list. Where the system has no such motion, or Reduce
+// Motion is on, it is Close.
+func (w *Window) CloseInto(to Rectangle) {
+	onMain(func() {
+		var play func(bool)
+		if z, ok := w.native.(platform.Zoomer); ok && w.conn != nil && w.conn.Capture != nil {
+			if width, height, pix := w.conn.Capture(); width > 0 && height > 0 {
+				play = z.ZoomOut(platform.Rect(to), width, height, pix)
+			}
+		}
+		closed := w.close()
+		if play != nil {
+			play(closed)
+		}
+	})
+}
+
 // ShowInactive shows the window without focusing it.
 func (w *Window) ShowInactive() { onMain(w.showInactive) }
 

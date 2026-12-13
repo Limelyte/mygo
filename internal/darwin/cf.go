@@ -29,8 +29,12 @@ var (
 	cgEventGetLocation func(event uintptr) NSPoint
 
 	cgDisplayIsBuiltin func(display uint32) bool
-	cgDisplayRotation  func(display uint32) float64
-	nsBeep             func()
+
+	// cgPathCreateWithRoundedRect makes a path of a rectangle with round
+	// corners; the caller releases it (cfRelease).
+	cgPathCreateWithRoundedRect func(rect NSRect, cornerWidth, cornerHeight float64, transform uintptr) uintptr
+	cgDisplayRotation           func(display uint32) float64
+	nsBeep                      func()
 
 	// Carbon hot keys.
 	getApplicationEventTarget func() uintptr
@@ -77,6 +81,7 @@ func loadCF() {
 
 	purego.RegisterLibFunc(&cgEventGetLocation, libCG, "CGEventGetLocation")
 	purego.RegisterLibFunc(&cgDisplayIsBuiltin, libCG, "CGDisplayIsBuiltin")
+	purego.RegisterLibFunc(&cgPathCreateWithRoundedRect, libCG, "CGPathCreateWithRoundedRect")
 	purego.RegisterLibFunc(&cgDisplayRotation, libCG, "CGDisplayRotation")
 	purego.RegisterLibFunc(&nsBeep, libAppKit, "NSBeep")
 
