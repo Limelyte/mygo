@@ -253,7 +253,7 @@ var events = []msg{
 	{name: "NotificationClicked", args: []field{f("NotificationID", "string")}},
 
 	// Native UI.
-	{name: "Frame", doc: "the display refreshes: draw a frame if one was asked for", args: []field{f("ID", "int")}},
+	{name: "Frame", doc: "the display refreshes: draw a frame if one was asked for. At is when the frame shows, in seconds since 1970, or 0 where the host does not tell", args: []field{f("ID", "int"), f("At", "float")}},
 	{name: "SurfaceChanged", doc: "the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone",
 		args: []field{f("ID", "int"), f("Handle", "int"), f("Width", "float"), f("Height", "float"), f("Scale", "float"), f("Refresh", "float")}},
 	{name: "SurfaceDestroyed", doc: "the native surface goes: the host waits for Go to let go of it", wait: true, args: []field{f("ID", "int")}},

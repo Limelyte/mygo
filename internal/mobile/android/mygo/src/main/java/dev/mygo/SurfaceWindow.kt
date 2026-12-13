@@ -71,7 +71,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     private var framePending = false
     private val frame = Choreographer.FrameCallback {
         framePending = false
-        Go.send(Event.frame(wid))
+        Go.send(Event.frame(wid, 0.0))
     }
 
     /** Whether Go presented a frame on the surface since it was made or resized (FirstFrame). */

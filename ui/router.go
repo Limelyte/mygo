@@ -883,7 +883,22 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 	if d <= 0 {
 		d = anim.Spring.SettleTime()
 	}
-	v.settle = e.schedule(d+anim.Delay, v.done)
+	// Done once the pages rest: a motion starts on the frame that shows
+	// it (firstStep), which may come after this, so they may still move
+	// when d is over.
+	var waited time.Duration
+	var finish func()
+	finish = func() {
+		for _, pg := range v.moving {
+			if motionStartsOnFrame.Load() && pg != nil && pg.frame.Valid() && e.n(pg.frame.id).flags&flagMoving != 0 && waited < time.Second {
+				waited += 16 * time.Millisecond
+				v.settle = e.schedule(16*time.Millisecond, finish)
+				return
+			}
+		}
+		v.done()
+	}
+	v.settle = e.schedule(d+anim.Delay, finish)
 	return true
 }
 

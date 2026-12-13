@@ -197,7 +197,14 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     @objc private func tick() {
         // One frame per request: Go asks again while it animates.
         link?.isPaused = true
-        Go.send(Event.frame(id: id))
+        // When the frame shows, on the wall clock Go's motions run on: what
+        // they draw is where they are then, at even steps, not wherever the
+        // event's trip to Go left them.
+        var at = 0.0
+        if let l = link {
+            at = Date().timeIntervalSince1970 + (l.targetTimestamp - CACurrentMediaTime())
+        }
+        Go.send(Event.frame(id: id, at: at))
     }
 
     // The views it holds, as web views: under its layer, whose frames are

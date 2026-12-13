@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/internal/mobile/wire"
 	"github.com/egoist/mygo/internal/platform"
@@ -17,8 +18,11 @@ import (
 // (RequestFrame, Frame). A finger is the pointer while it touches the
 // screen, and there is no pointer once it lifts (SurfaceEvent.Touch).
 type surface struct {
-	w      *window
-	handle uintptr
+	w *window
+	// frameAt is when the frame the host asked for shows, where it told
+	// (Frame's At): a paced draw's content moves to there.
+	frameAt time.Time
+	handle  uintptr
 	// width and height are the native surface's size, as the host last
 	// told of it (SurfaceChanged).
 	width, height float64
@@ -144,8 +148,12 @@ func (s *surface) RefreshRate() float64 { return s.refresh }
 // for it off the main thread and draws once it is (FrameNow), rather than
 // block Go's main thread most of a refresh, while the fingers that move
 // meanwhile wait for it.
-func (s *surface) frame() {
+func (s *surface) frame(at float64) {
 	s.pending = false
+	s.frameAt = time.Time{}
+	if at > 0 {
+		s.frameAt = time.Unix(0, int64(at*1e9))
+	}
 	s.draw(true)
 }
 
@@ -176,7 +184,8 @@ func (s *surface) draw(paced bool) {
 		s.deferred = true
 		return
 	}
-	s.send(platform.SurfaceEvent{Kind: platform.SurfaceFrame, Paced: paced})
+	s.send(platform.SurfaceEvent{Kind: platform.SurfaceFrame, Paced: paced, At: s.frameAt})
+	s.frameAt = time.Time{}
 	if s.text.Active {
 		s.syncText()
 	}
@@ -650,7 +659,7 @@ func (b *Backend) handleSurface(op uint64, r *wire.Reader, w *wire.Writer) bool 
 		var e wire.FrameEvent
 		e.Decode(r)
 		if s := sf(e.ID); s != nil {
-			s.frame()
+			s.frame(e.At)
 		}
 	case wire.EventSurfaceChanged:
 		var e wire.SurfaceChangedEvent

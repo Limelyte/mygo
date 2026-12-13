@@ -3,6 +3,7 @@ package platform
 import (
 	"image"
 	"math"
+	"time"
 
 	"github.com/egoist/mygo/transfer"
 )
@@ -775,6 +776,9 @@ type SurfaceEvent struct {
 	// once the display can take it, which it tells by returning true from
 	// SurfaceEvent; the refreshes go on meanwhile.
 	Paced bool
+	// At is when a SurfaceFrame shows, where the host tells (the display
+	// link's target time): the zero time where it does not.
+	At time.Time
 }
 
 // PointerKind is the kind of device of a pointer event.
