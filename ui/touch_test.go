@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/platform"
 	"github.com/egoist/mygo/style"
 )
 
@@ -540,7 +539,7 @@ func TestScrollToTop(t *testing.T) {
 	if y, _ := scrollOf(tt, sv); y != 500 {
 		t.Fatalf("scrolled to %v", y)
 	}
-	tt.send(platform.SurfaceEvent{Kind: platform.SurfaceScrollToTop})
+	tt.TapStatusBar()
 	for range 200 {
 		tt.Advance(16 * time.Millisecond)
 	}
