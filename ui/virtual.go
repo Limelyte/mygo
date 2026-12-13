@@ -191,6 +191,11 @@ type virtual[T any, K comparable] struct {
 	glideAtWas                   time.Time
 	glideForWas                  time.Duration
 	atEndSig                     *reactive.Signal[bool]
+	// shownSig tells the rows the view shows, first and last, made as
+	// one asks (Shown), and shownDue that it waits to hear of a change
+	// once the frame laid out, as atEndSig does.
+	shownSig *reactive.Signal[[2]int]
+	shownDue bool
 	// keep, when set, returns the rows made and kept whether they are in
 	// view or not (Keep).
 	keep func() []int
@@ -1320,6 +1325,14 @@ func (v *virtual[T, K]) layout(full bool) {
 		e.beforeLayout = append(e.beforeLayout, func() {
 			v.atEndDue = false
 			v.atEndSig.Set(v.atEnd)
+		})
+		e.wake()
+	}
+	if v.shownSig != nil && !v.shownDue && v.shownSig.Peek() != [2]int{v.first, v.last} {
+		v.shownDue = true
+		e.beforeLayout = append(e.beforeLayout, func() {
+			v.shownDue = false
+			v.shownSig.Set([2]int{v.first, v.last})
 		})
 		e.wake()
 	}

@@ -822,6 +822,20 @@ func (l *ListElement[T, K]) AtEnd() bool {
 	return v.atEndSig.Get()
 }
 
+// Shown returns the rows the list showed in its last frame, as Visible
+// does, and a binding, a memo or an effect reading it follows it: it
+// runs again in the frame after the rows in view change, as the list
+// scrolls, rather than on a timer, as a date scrubber's mark of where the
+// list is, or a large title giving way to a small one.
+func (l *ListElement[T, K]) Shown() (first, last int) {
+	v := l.v
+	if v.shownSig == nil {
+		v.shownSig = reactive.NewSignal([2]int{v.first, v.last})
+	}
+	r := v.shownSig.Get()
+	return r[0], r[1]
+}
+
 // ScrollToEnd scrolls the list to its end, which a list with FollowEnd
 // follows again.
 func (l *ListElement[T, K]) ScrollToEnd() {
