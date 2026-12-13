@@ -69,6 +69,20 @@ func (c *Context) AddToast(t Toast) string {
 	return t.ID
 }
 
+// Toasts is how many toasts show, waiting ones too, read as a signal is:
+// it drops as one starts to close, before its Exit has played, so that
+// what a toast covers can come back as it goes.
+//
+//	ui.Box().Style(s.Dynamic(func() s.Attr {
+//		if c.Toasts() > 0 {
+//			return s.Opacity(0) // a toast sits over it
+//		}
+//		return s.Opacity(1)
+//	}))
+func (c *Context) Toasts() int {
+	return len(c.toaster().list.Get())
+}
+
 // CloseToast closes the toast of ID id, or every toast for "".
 func (c *Context) CloseToast(id string) {
 	ts, _ := c.e.toasts.(*toaster)

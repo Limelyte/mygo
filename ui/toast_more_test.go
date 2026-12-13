@@ -268,3 +268,32 @@ func TestToastManager(t *testing.T) {
 		t.Errorf("the toast stays after its time: %q", got)
 	}
 }
+
+// Toasts counts the toasts showing, as a signal: it drops as one starts
+// to close, while its Exit still plays.
+func TestToastsCount(t *testing.T) {
+	var ctx *Context
+	seen := -1
+	tt := NewTester(func() {
+		ctx = cur()
+		Text(func() string { seen = ctx.Toasts(); return "n" })
+	}, 400, 300)
+	if seen != 0 {
+		t.Fatalf("Toasts before any: %d", seen)
+	}
+	ctx.AddToast(Toast{ID: "a", Title: "A"})
+	ctx.AddToast(Toast{ID: "b", Title: "B"})
+	tt.Frame()
+	if seen != 2 {
+		t.Fatalf("Toasts with two: %d", seen)
+	}
+	ctx.CloseToast("a")
+	tt.Frame()
+	if seen != 1 {
+		t.Fatalf("Toasts after closing one: %d", seen)
+	}
+	tt.Advance(10 * time.Second)
+	if seen != 0 {
+		t.Fatalf("Toasts after their time: %d", seen)
+	}
+}
