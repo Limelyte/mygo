@@ -129,6 +129,9 @@ type virtual[T any, K comparable] struct {
 	// move, when set, glides rows to their places as the items change
 	// (ListElement.MoveAnimation).
 	move *Animation
+	// leaving are the rows whose items went, going to their Exit where
+	// they showed (leaves).
+	leaving []leavingRow
 	// rowStyle is the base style of a row's node, and role its role.
 	rowStyle uint32
 	role     AccessRole
@@ -683,8 +686,16 @@ func (v *virtual[T, K]) isRow(c nodeID) bool {
 	if !ok {
 		return false
 	}
-	r := v.rows[k]
-	return r != nil && r.node == c
+	if r := v.rows[k]; r != nil && r.node == c {
+		return true
+	}
+	// A row leaving is one still, not the list's empty message.
+	for _, l := range v.leaving {
+		if l.node == c {
+			return true
+		}
+	}
+	return false
 }
 
 // empty reports whether the list has no rows to show.
@@ -692,6 +703,64 @@ func (v *virtual[T, K]) empty() bool { return v.n == 0 && len(v.rows) == 0 }
 
 func (v *virtual[T, K]) laidEmpty() bool       { return v.wasEmpty }
 func (v *virtual[T, K]) setLaidEmpty(was bool) { v.wasEmpty = was }
+
+// leavingRow is a row whose item went, going to its Exit (leaves).
+type leavingRow struct {
+	node nodeID
+	gen  uint32
+	// at is where it showed in the view, and full its height there.
+	at, full float32
+}
+
+// leaves sends r, whose row was not placed now, to its Exit where it
+// showed, and reports whether it went there: a list with MoveAnimation,
+// the item of a row shown before the items changed gone from them, and
+// the row with an Exit. A row that went out of view, or an item changed
+// under its key, goes at once (drop).
+func (v *virtual[T, K]) leaves(r *vrow[T, K]) bool {
+	e := v.e
+	if v.move == nil || e.motion == nil || r.seen == 0 || r.seen == v.gen || !e.wouldExit(r.node) {
+		return false
+	}
+	if _, ok := v.find(r.key, r.i, true); ok {
+		return false
+	}
+	full := v.full(r)
+	if !e.startExit(r.node) {
+		return false
+	}
+	if v.rows[r.key] == r {
+		delete(v.rows, r.key)
+	}
+	if v.dropped != nil {
+		v.dropped(r)
+	}
+	v.leaving = append(v.leaving, leavingRow{node: r.node, gen: e.n(r.node).gen, at: r.at, full: full})
+	e.mark(v.id, dirtyPaint|dirtyAccess)
+	return true
+}
+
+// placeLeaving keeps the rows leaving where they showed, as they go to
+// their Exit: one collapsing (s.Collapse) shows less of itself as it
+// does. Those gone are forgotten.
+func (v *virtual[T, K]) placeLeaving(x0 float32) {
+	e := v.e
+	kept := v.leaving[:0]
+	for _, l := range v.leaving {
+		n := e.n(l.node)
+		if n.gen != l.gen || n.flags&flagRemoved != 0 || n.parent != v.id {
+			continue
+		}
+		e.place(l.node, x0, l.at)
+		e.arrange(l.node, v.rowWidth(), l.full)
+		if f := e.collapsed(l.node); f < 1 {
+			e.collapseBox(l.node, false, l.full*f)
+		}
+		kept = append(kept, l)
+	}
+	clear(v.leaving[len(kept):])
+	v.leaving = kept
+}
 
 // drop takes a row away, and disposes what it made.
 func (v *virtual[T, K]) drop(r *vrow[T, K]) {
@@ -1166,12 +1235,15 @@ func (v *virtual[T, K]) layout(full bool) {
 			row.pass = v.pass
 			rh := v.size(row)
 			v.put(row, x0, t, lead+v.top(row.i)-v.top(v.anchor)-v.off, rh)
+		case v.leaves(row):
+			continue
 		default:
 			v.drop(row)
 			continue
 		}
 		v.order = append(v.order, row)
 	}
+	v.placeLeaving(x0)
 	if v.swept != nil {
 		v.swept()
 	}
@@ -1202,6 +1274,14 @@ func (v *virtual[T, K]) layout(full bool) {
 			e.mark(v.id, dirtyPaint|dirtyAccess)
 		}
 		next = id
+	}
+	// The rows leaving paint under the rest, which glide over them.
+	for i := len(v.leaving) - 1; i >= 0; i-- {
+		if id := v.leaving[i].node; e.n(v.id).first != id {
+			e.detach(id)
+			e.link(v.id, id, e.n(v.id).first)
+			e.mark(v.id, dirtyPaint)
+		}
 	}
 	if v.n > 0 {
 		v.anchorKey, v.keyed = v.keyOf(v.at(v.anchor)), true
