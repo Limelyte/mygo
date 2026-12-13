@@ -238,6 +238,21 @@ win.Hide()              // Show, ShowInactive (without focusing), IsVisible
 win.Focus()             // Blur, IsFocused
 ```
 
+A window of `Content` can grow out of what asked for it, as a Mac app's
+reply grows out of its Reply button: make it `Hidden`, then call
+`ShowFrom` with that rectangle on the screen (in the coordinates of
+`Bounds`). `CloseInto` closes a window shrinking into one, as a sent reply
+goes into its row of the list. On macOS a picture of the content plays it,
+moved by Core Animation in the window server, so it keeps the display's
+rate however busy the app is; the window itself shows as the picture
+fills its place. With Reduce Motion on, and on other platforms, they are
+`Show` and `Close`.
+
+```go
+draft := mygo.NewWindow(mygo.WindowOptions{Hidden: true, Content: ui.View(view)})
+draft.ShowFrom(replyButton)  // later: draft.CloseInto(row)
+```
+
 `IsVisible` tells whether `Show` showed the window and `Hide` did not hide
 it since: a minimized window is still visible, on every platform, as is one
 covered by others or on another desktop. `IsMinimized` tells that it is

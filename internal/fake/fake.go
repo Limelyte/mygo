@@ -608,6 +608,9 @@ type Window struct {
 	Opts *platform.WindowOptions
 	// Flyout is how a flyout was placed last.
 	Flyout platform.Flyout
+	// Zooms are the zooms played, NoZoom plays none (platform.Zoomer).
+	Zooms  []Zoom
+	NoZoom bool
 
 	mu        sync.Mutex
 	active    bool // SetActiveAppearance
@@ -836,6 +839,38 @@ func (w *Window) Show() {
 	w.framesOnShow()
 }
 func (w *Window) ShowInactive() { w.mu.Lock(); w.visible = true; w.mu.Unlock(); w.framesOnShow() }
+
+// Zoom is a zoom of platform.Zoomer played: "in" or "out", the
+// rectangle, the picture's size, and for "out" whether the window closed.
+type Zoom struct {
+	Kind          string
+	Rect          platform.Rect
+	Width, Height int
+	Closed        bool
+}
+
+func (w *Window) ZoomIn(from platform.Rect, width, height int, _ []byte, show func()) bool {
+	w.mu.Lock()
+	if w.NoZoom {
+		w.mu.Unlock()
+		return false
+	}
+	w.Zooms = append(w.Zooms, Zoom{Kind: "in", Rect: from, Width: width, Height: height})
+	w.mu.Unlock()
+	show()
+	return true
+}
+
+func (w *Window) ZoomOut(to platform.Rect, width, height int, _ []byte) func(bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.NoZoom {
+		return nil
+	}
+	i := len(w.Zooms)
+	w.Zooms = append(w.Zooms, Zoom{Kind: "out", Rect: to, Width: width, Height: height})
+	return func(closed bool) { w.mu.Lock(); w.Zooms[i].Closed = closed; w.mu.Unlock() }
+}
 
 // framesOnShow draws the frame the content asked for with FramesOnShow.
 func (w *Window) framesOnShow() {
