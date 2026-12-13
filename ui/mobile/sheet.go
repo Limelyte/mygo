@@ -91,16 +91,35 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	shown := ui.NewSignal(false)
 	stop := func() {} // cancels the timer set, as the sheet goes
 	ui.OnCleanup(func() { stop() })
+	// rise sends a sheet put in the window up to its first detent once a
+	// frame has laid it out below the window, so that it comes up from
+	// there rather than showing at its detent on its first frame.
+	var panel ui.Element
+	rising := false
+	rise := ui.OnFrame(func(ui.Frame) bool {
+		if !rising {
+			return false
+		}
+		if panel == (ui.Element{}) || ui.Untrack(panel.Bounds).H <= 0 {
+			return true
+		}
+		rising = false
+		if open.Peek() {
+			detent.Set(0)
+		}
+		return false
+	})
 	ui.Watch(open.Get, func(o, _ bool) {
 		if o {
-			shown.Set(true)
-			// From below the window, up to the first detent.
 			stop()
-			stop = c.After(time.Millisecond, func() {
-				if open.Peek() {
-					detent.Set(0)
-				}
-			})
+			if shown.Peek() {
+				// Still going down: it turns back from where it is.
+				detent.Set(0)
+				return
+			}
+			shown.Set(true)
+			rising = true
+			rise.Start()
 		} else if shown.Peek() {
 			detent.Set(closed)
 			stop()
@@ -130,7 +149,6 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	win := c.Size()
 	ui.Show(shown, func() {
 		ui.Overlay(func() {
-			var panel ui.Element
 			back := ui.Box().Style(style.Dynamic(func() style.Attr {
 				frac := 1 - rest(detent.Get())/100
 				if h := ui.Untrack(panel.Bounds).H; h > 0 {
