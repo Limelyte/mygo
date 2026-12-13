@@ -403,8 +403,9 @@ func (t *track) retarget(to [maxChannels]float64, a Animation) {
 }
 
 // firstStep is the most a motion moves on the frame that first shows it:
-// a frame at 120 Hz.
-const firstStep = time.Second / 120
+// a frame at 60 Hz, so a display at 60 Hz or faster starts it on time,
+// and only a frame slower than that (one that built a page) holds it back.
+const firstStep = time.Second / 60
 
 // motionStartsOnFrame says motions start on the frame that first shows
 // them (firstStep). A Tester's clock moves as its test says, which this
