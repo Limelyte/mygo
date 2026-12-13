@@ -166,11 +166,31 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, content func()) {
 	shown := ui.NewSignal(false)
 	stop := func() {} // cancels the timer set, as the drawer goes
 	ui.OnCleanup(func() { stop() })
+	// slide sends a drawer put in the window in once a frame has laid it
+	// out off its side, so that it slides in rather than showing in place.
+	var panel ui.Element
+	sliding := false
+	slide := ui.OnFrame(func(ui.Frame) bool {
+		if !sliding {
+			return false
+		}
+		if panel == (ui.Element{}) || ui.Untrack(panel.Bounds).W <= 0 {
+			return true
+		}
+		sliding = false
+		in.Set(open.Peek())
+		return false
+	})
 	ui.Watch(open.Get, func(o, _ bool) {
 		if o {
-			shown.Set(true)
 			stop()
-			stop = c.After(0, func() { in.Set(open.Peek()) })
+			if shown.Peek() {
+				in.Set(true)
+				return
+			}
+			shown.Set(true)
+			sliding = true
+			slide.Start()
 		} else if shown.Peek() {
 			in.Set(false)
 			stop()
@@ -201,7 +221,7 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, content func()) {
 					st = style.Of(st, style.Left(0))
 				}
 				safe := c.SafeArea()
-				panel := ui.Column().Style(style.Dynamic(func() style.Attr {
+				panel = ui.Column().Style(style.Dynamic(func() style.Attr {
 					s := st
 					area := safe.Get()
 					s = style.Of(s, style.Padding(area.Top, 0, area.Bottom, 0))
