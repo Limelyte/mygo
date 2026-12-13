@@ -615,16 +615,22 @@ func (v *virtual[T, K]) row(i int) *vrow[T, K] {
 	if r != nil && r.pass == v.pass && r.i != i {
 		return nil // keys must be unique: the first wins
 	}
+	remade := false
 	if r != nil && r.made != v.gen && (v.same == nil || !v.same(r.item, it)) {
 		// Its item changed under its key: the row is made anew.
 		v.drop(r)
-		r = nil
+		r, remade = nil, true
 	}
 	// kept from items before: what placed tells may have changed with
 	// them, as where a tree's item is among its siblings.
 	kept := false
 	if r == nil {
+		// A row made anew for its item's change is the same row: it
+		// shows at once, without the Enter of an item that came.
+		entering := v.entering
+		v.entering = v.entering && !remade
 		r = v.make(i, k, it)
+		v.entering = entering
 	} else {
 		kept = r.made != v.gen
 	}
