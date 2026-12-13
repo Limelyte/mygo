@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"sync/atomic"
 	"time"
 )
 
@@ -298,6 +299,11 @@ type track struct {
 	// at is the time value and velocity are of.
 	at     time.Time
 	moving bool
+	// fresh says the values started moving from rest and have not
+	// stepped since: their first step goes at most firstStep, so a motion
+	// starts on the frame that first shows it, however long that frame
+	// took to make, rather than part way through.
+	fresh bool
 	// The spring's mass, stiffness and damping, and its precision.
 	m, k, c, eps float64
 	// The curve's, which went from from at start.
@@ -383,6 +389,7 @@ func (t *track) retarget(to [maxChannels]float64, a Animation) {
 		t.velocity, t.moving = [maxChannels]float64{}, false
 		return
 	}
+	t.fresh = t.fresh || !t.moving && motionStartsOnFrame.Load()
 	t.moving = true
 	if a.Duration > 0 {
 		t.curve, t.from, t.start, t.duration, t.ease = true, t.value, t.at, a.Duration, a.Ease
@@ -394,6 +401,15 @@ func (t *track) retarget(to [maxChannels]float64, a Animation) {
 	t.curve = false
 	t.m, t.k, t.c, t.eps = a.Spring.physics()
 }
+
+// firstStep is the most a motion moves on the frame that first shows it:
+// a frame at 120 Hz.
+const firstStep = time.Second / 120
+
+// motionStartsOnFrame says motions start on the frame that first shows
+// them (firstStep). A Tester's clock moves as its test says, which this
+// would shift: NewTester turns it off; its own test turns it on.
+var motionStartsOnFrame = func() *atomic.Bool { b := new(atomic.Bool); b.Store(true); return b }()
 
 // advance moves the values to now, heading for a pending target when its
 // delay is over on the way.
@@ -413,6 +429,15 @@ func (t *track) step(now time.Time) {
 		// The first time, the same time, or a clock set back.
 		t.at = now
 		return
+	}
+	if t.fresh {
+		t.fresh = false
+		if lag := now.Sub(t.at) - firstStep; lag > 0 && t.moving {
+			// The time making the frame that first shows the motion is
+			// not part of it: it starts on that frame.
+			t.start = t.start.Add(lag)
+			dt = firstStep.Seconds()
+		}
 	}
 	t.at = now
 	if !t.moving {

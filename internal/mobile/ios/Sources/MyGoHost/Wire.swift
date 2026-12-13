@@ -2106,11 +2106,12 @@ public enum Event {
         w.string(notificationID)
         return w.buf
     }
-    /// the display refreshes: draw a frame if one was asked for
-    public static func frame(id: Int) -> [UInt8] {
+    /// the display refreshes: draw a frame if one was asked for. At is when the frame shows, in seconds since 1970, or 0 where the host does not tell
+    public static func frame(id: Int, at: Double) -> [UInt8] {
         var w = WireWriter()
         w.uvarint(44)
         w.int(id)
+        w.float(at)
         return w.buf
     }
     /// the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone

@@ -1936,11 +1936,12 @@ object Event {
         w.string(notificationID)
         return w.toByteArray()
     }
-    /** the display refreshes: draw a frame if one was asked for */
-    @JvmStatic fun frame(id: Long): ByteArray {
+    /** the display refreshes: draw a frame if one was asked for. At is when the frame shows, in seconds since 1970, or 0 where the host does not tell */
+    @JvmStatic fun frame(id: Long, at: Double): ByteArray {
         val w = WireWriter()
         w.uvarint(44)
         w.int(id)
+        w.float(at)
         return w.toByteArray()
     }
     /** the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone */

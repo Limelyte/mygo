@@ -296,6 +296,9 @@ type windowHost struct {
 	// could take it.
 	wait    *displayWait
 	frameAt time.Time
+	// shownAt is the time of the last frame drawn: when it shows, where
+	// the platform tells (SurfaceEvent.At).
+	shownAt time.Time
 }
 
 // direction lays the window out in the direction of the app's language,
@@ -365,7 +368,14 @@ func (h *windowHost) clipboard() clipboard {
 	return h.conn.Clipboard
 }
 
-func (h *windowHost) now() time.Time { return time.Now() }
+func (h *windowHost) now() time.Time {
+	// Never before the last frame's time, which may be when it shows, a
+	// little ahead: what moves never steps back.
+	if n := time.Now(); n.After(h.shownAt) {
+		return n
+	}
+	return h.shownAt
+}
 
 // wakeAt runs the engine's timers due at t, on the main thread.
 func (h *windowHost) wakeAt(t time.Time) {
@@ -464,11 +474,18 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		e.wake()
 		return false
 	case platform.SurfaceFrame:
-		if ev.Paced && h.waitDisplay(time.Now()) {
+		// The frame's motions are where they are as it shows, where the
+		// platform tells when that is: at even steps, however late the
+		// event came.
+		now := time.Now()
+		if ev.At.After(now) && ev.At.Sub(now) < 100*time.Millisecond {
+			now = ev.At
+		}
+		if ev.Paced && h.waitDisplay(now) {
 			return true
 		}
 		h.drawsNow()
-		at := time.Now()
+		at := now
 		if !h.frameAt.IsZero() {
 			// Drawn once the display could take it (waitDisplay): at the
 			// time it asked for the frame. One held as well draws at the
@@ -484,6 +501,9 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		defer func() { h.framing = false }()
 		h.size()
 		again, n := h.deferred, h.presents
+		if at.After(h.shownAt) {
+			h.shownAt = at
+		}
 		e.frame(at)
 		if (h.unshown || again && h.presents == n) && h.last != nil {
 			h.present(h.last)
