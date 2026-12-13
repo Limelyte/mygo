@@ -90,6 +90,11 @@ func (h *testHost) placeGlass(places []platform.GlassPlacement) {
 	h.plat.glassPlaced = slices.Clone(places)
 }
 
+// TapStatusBar taps iOS's status bar, which sends what scrolls under the
+// middle of the window back to its top. Touch must be on (the app's touch
+// tests turn it on).
+func (t *Tester) TapStatusBar() { t.send(platform.SurfaceEvent{Kind: platform.SurfaceScrollToTop}) }
+
 // send sends the window an event, as the surface would, makes a frame,
 // and returns what the content answered.
 func (t *Tester) send(ev platform.SurfaceEvent) bool {
