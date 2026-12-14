@@ -67,3 +67,30 @@ func TestPullAtEnd(t *testing.T) {
 		t.Errorf("the caption was asked %v, want both before and past the line", saw)
 	}
 }
+
+// With nothing next (its caption "" when armed), a pull past the end
+// neither ticks nor runs fn.
+func TestPullAtEndNothingNext(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	ran := 0
+	tt := NewTester(func() {
+		ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).
+			PullAtEnd(func() { ran++ }, func(bool) string { return "" }).
+			Children(func() { Box().Style(style.Height(50), style.NoShrink(true)) })
+	}, 200, 400)
+	tt.e.enableTouch()
+	y := float32(380)
+	tt.FingerDown(Point{100, y})
+	tt.Advance(time.Millisecond)
+	for range 32 {
+		y -= 10
+		tt.FingerMove(Point{100, y})
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.Advance(200 * time.Millisecond)
+	tt.FingerUp(Point{100, y})
+	tt.Advance(time.Second)
+	if ran != 0 || len(tt.Haptics()) != 0 {
+		t.Errorf("nothing next: ran %d, haptics %q", ran, tt.Haptics())
+	}
+}

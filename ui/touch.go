@@ -223,8 +223,9 @@ const endPull = 70
 // runs fn. caption, when not nil, is a line shown in the gap below the
 // content with an arrow, as fn returns it for whether letting go now
 // would run fn ("" for none); it is asked each frame the pull shows, so
-// it must be quick and must not set signals. The content need not be
-// longer than its box.
+// it must be quick and must not set signals. A caption that is "" when
+// armed says nothing comes next: the pull then neither ticks nor runs fn.
+// The content need not be longer than its box.
 func (el Element) PullAtEnd(fn func(), caption func(armed bool) string) Element {
 	id := el.node()
 	if id == 0 {
@@ -532,7 +533,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 					}
 				})
 			}
-			if tx := e.ext[was.target]; tx != nil && tx.touch != nil && tx.touch.onEnd != nil && o.over[1] >= endPull {
+			if tx := e.ext[was.target]; tx != nil && tx.touch != nil && tx.touch.onEnd != nil && o.over[1] >= endPull && f.endGoes(was.target) {
 				o.armedEnd = false
 				fn := tx.touch.onEnd
 				e.handle(fn)
@@ -1032,7 +1033,7 @@ func (f *fingers) arm(id nodeID, o *overState) {
 // armEnd plays PullAtEnd's tick as the finger crosses the line where
 // letting go goes on, and notes it went back under.
 func (f *fingers) armEnd(id nodeID, o *overState) {
-	armed := o.over[1] >= endPull && f.holds(id)
+	armed := o.over[1] >= endPull && f.holds(id) && f.endGoes(id)
 	if armed == o.armedEnd {
 		return
 	}
@@ -1040,6 +1041,16 @@ func (f *fingers) armEnd(id nodeID, o *overState) {
 	if armed {
 		f.haptic("light")
 	}
+}
+
+// endGoes reports whether id's pull past its end has somewhere to go: its
+// caption, if any, says something when armed.
+func (f *fingers) endGoes(id nodeID) bool {
+	xe := f.e.ext[id]
+	if xe == nil || xe.touch == nil || xe.touch.onEnd == nil {
+		return false
+	}
+	return xe.touch.endCaption == nil || xe.touch.endCaption(true) != ""
 }
 
 // showOver moves what id holds to where its overscroll shows; on
@@ -1579,6 +1590,9 @@ func (f *fingers) paintEnd(p *Painter, id nodeID, box Rect, pulled float32) {
 		return
 	}
 	xe := f.e.ext[id]
+	if !f.endGoes(id) {
+		return
+	}
 	armed := pulled >= endPull
 	alpha := min(pulled/endPull, 1)
 	c := p.e.theme.TextMuted
