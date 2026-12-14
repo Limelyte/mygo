@@ -121,6 +121,9 @@ type touchExt struct {
 	onRefresh  func()
 	// caption is the line under a pull's spinner (PullCaption).
 	caption func(PullPhase) string
+	// onEnd and endCaption are a pull past the content's end's (PullAtEnd).
+	onEnd      func()
+	endCaption func(armed bool) string
 }
 
 // touchOf returns what id does with fingers, made on first use.
@@ -210,6 +213,28 @@ func (el Element) PullCaption(fn func(PullPhase) string) Element {
 	return el
 }
 
+// endPull is how far a finger pulls content past its end, as it shows,
+// for PullAtEnd to run as it lets go.
+const endPull = 70
+
+// PullAtEnd lets a finger pull a scroll container's content up past its
+// end to go on to what comes next, as a reader's next article or a mail
+// app's next message: past the line a tick plays, and letting go there
+// runs fn. caption, when not nil, is a line shown in the gap below the
+// content with an arrow, as fn returns it for whether letting go now
+// would run fn ("" for none); it is asked each frame the pull shows, so
+// it must be quick and must not set signals. The content need not be
+// longer than its box.
+func (el Element) PullAtEnd(fn func(), caption func(armed bool) string) Element {
+	id := el.node()
+	if id == 0 {
+		return el
+	}
+	t := el.c.e.touchOf(id)
+	t.onEnd, t.endCaption = fn, caption
+	return el
+}
+
 // fingers is what fingers do in a window: the engine's toucher.
 type fingers struct {
 	e  *engine
@@ -246,8 +271,8 @@ type overState struct {
 	v         [2]float32
 	// armed says a finger has pulled it far enough to refresh, so the
 	// tick plays once as it crosses the line and again only after it
-	// went back under.
-	armed bool
+	// went back under; armedEnd the same past its end (PullAtEnd).
+	armed, armedEnd bool
 	// shown is the over that last painted where content stretches
 	// rather than moves (overscrollStretch).
 	shown     [2]float32
@@ -507,6 +532,11 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 					}
 				})
 			}
+			if tx := e.ext[was.target]; tx != nil && tx.touch != nil && tx.touch.onEnd != nil && o.over[1] >= endPull {
+				o.armedEnd = false
+				fn := tx.touch.onEnd
+				e.handle(fn)
+			}
 			// The content moves slower than the finger, on the band.
 			f.startBounce(was.target, vx*o.bandSlope(0, f.e, was.target), vy*o.bandSlope(1, f.e, was.target))
 		} else if math.Hypot(float64(vx), float64(vy)) > flingStop && !e.reduceMotion {
@@ -632,13 +662,13 @@ func (f *fingers) scrollsAlong(id nodeID) (v, h bool) {
 	xe := e.ext[id]
 	if xe != nil && xe.virt != nil {
 		_, content, view := xe.virt.bar()
-		return content > view+0.5 || xe.touch != nil && xe.touch.refreshing != nil, false
+		return content > view+0.5 || xe.touch != nil && (xe.touch.refreshing != nil || xe.touch.onEnd != nil), false
 	}
 	sx, sy := e.style(id).scrolls()
 	if xe == nil || !sx && !sy {
 		return false, false
 	}
-	v = sy && (xe.contentH > n.h+0.5 || xe.touch != nil && xe.touch.refreshing != nil)
+	v = sy && (xe.contentH > n.h+0.5 || xe.touch != nil && (xe.touch.refreshing != nil || xe.touch.onEnd != nil))
 	h = sx && xe.contentW > n.w+0.5
 	return v, h
 }
@@ -947,6 +977,12 @@ func (f *fingers) canOverscroll(id nodeID, axis int) bool {
 	return v
 }
 
+// pullsEnd reports whether id has a pull past its end (PullAtEnd).
+func (f *fingers) pullsEnd(id nodeID) bool {
+	xe := f.e.ext[id]
+	return xe != nil && xe.touch != nil && xe.touch.onEnd != nil
+}
+
 // pulls reports whether id has a pull to refresh.
 func (f *fingers) pulls(id nodeID) bool {
 	xe := f.e.ext[id]
@@ -971,6 +1007,9 @@ func (f *fingers) bandDim(id nodeID, axis int) float32 {
 // less and less far, as on a rubber band.
 func (f *fingers) setOver(id nodeID, o *overState, axis int) {
 	o.over[axis] = rubberband(o.raw[axis], f.bandDim(id, axis))
+	if axis == 1 && f.pullsEnd(id) {
+		f.armEnd(id, o)
+	}
 	if axis == 1 && f.pulls(id) {
 		f.arm(id, o)
 	}
@@ -985,6 +1024,19 @@ func (f *fingers) arm(id nodeID, o *overState) {
 		return
 	}
 	o.armed = armed
+	if armed {
+		f.haptic("light")
+	}
+}
+
+// armEnd plays PullAtEnd's tick as the finger crosses the line where
+// letting go goes on, and notes it went back under.
+func (f *fingers) armEnd(id nodeID, o *overState) {
+	armed := o.over[1] >= endPull && f.holds(id)
+	if armed == o.armedEnd {
+		return
+	}
+	o.armedEnd = armed
 	if armed {
 		f.haptic("light")
 	}
@@ -1480,6 +1532,10 @@ func (f *fingers) scrollToTop() {
 // clip: a pull to refresh's indicator.
 func (f *fingers) paint(p *Painter, id nodeID, box Rect) {
 	o := f.overOf(id)
+	if o != nil && o.over[1] > 0 && f.pullsEnd(id) {
+		f.paintEnd(p, id, box, o.over[1])
+		return
+	}
 	if o == nil || o.over[1] >= 0 || !f.pulls(id) {
 		return
 	}
@@ -1513,6 +1569,44 @@ func (f *fingers) paint(p *Painter, id nodeID, box Rect) {
 		p.Line(cx+co*5, cy+s*5, cx+co*10, cy+s*10, 2.5, c.Alpha(a))
 	}
 	f.paintCaption(p, id, box, cx, cy, pulled, spinning, alpha)
+}
+
+// paintEnd paints a pull past the end's arrow and caption (PullAtEnd) in
+// the gap the content leaves at the foot of its box, fading in with the
+// pull, the arrow turning up once letting go goes on.
+func (f *fingers) paintEnd(p *Painter, id nodeID, box Rect, pulled float32) {
+	if overscrollKind == overscrollStretch {
+		return
+	}
+	xe := f.e.ext[id]
+	armed := pulled >= endPull
+	alpha := min(pulled/endPull, 1)
+	c := p.e.theme.TextMuted
+	foot := box.Y + box.H
+	cx, cy := box.X+box.W/2, foot-pulled+18
+	// A chevron, flat as the pull starts, pointing up once armed.
+	tip := float32(5) * alpha
+	if !armed {
+		tip = 0
+	}
+	p.Line(cx-8, cy+tip/2, cx, cy-tip/2, 2.5, c.Alpha(alpha))
+	p.Line(cx, cy-tip/2, cx+8, cy+tip/2, 2.5, c.Alpha(alpha))
+	if xe.touch.endCaption == nil {
+		return
+	}
+	line := xe.touch.endCaption(armed)
+	if line == "" {
+		return
+	}
+	l := p.ShapeText(line, style.Of(style.FontSize(13), style.MaxLines(1)), box.W-32)
+	y := cy + 12
+	if y+l.Height > foot {
+		alpha *= max(0, 1-(y+l.Height-foot)/l.Height)
+	}
+	if alpha <= 0 {
+		return
+	}
+	p.Text(l, cx-l.Width/2, y, c.Alpha(alpha))
 }
 
 // paintCaption paints a pull's caption (PullCaption) under its spinner,
