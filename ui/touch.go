@@ -1577,7 +1577,10 @@ func (f *fingers) paint(p *Painter, id nodeID, box Rect) {
 		}
 		sin, cos := math.Sincos(float64(i)*2*math.Pi/spokes - math.Pi/2)
 		s, co := float32(sin), float32(cos)
-		p.Line(cx+co*5, cy+s*5, cx+co*10, cy+s*10, 2.5, c.Alpha(a))
+		// Painter.Line draws only across or down: a spoke turns.
+		var spoke Path
+		spoke.MoveTo(cx+co*5, cy+s*5).LineTo(cx+co*10, cy+s*10)
+		p.StrokePath(&spoke, 2.5, c.Alpha(a))
 	}
 	f.paintCaption(p, id, box, cx, cy, pulled, spinning, alpha)
 }
@@ -1602,8 +1605,9 @@ func (f *fingers) paintEnd(p *Painter, id nodeID, box Rect, pulled float32) {
 	if armed {
 		c = p.e.theme.Text
 	}
-	p.Line(cx-9, cy+4, cx, cy-4, 2.5, c.Alpha(alpha))
-	p.Line(cx, cy-4, cx+9, cy+4, 2.5, c.Alpha(alpha))
+	var chev Path
+	chev.MoveTo(cx-9, cy+4).LineTo(cx, cy-4).LineTo(cx+9, cy+4)
+	p.StrokePath(&chev, 2.5, c.Alpha(alpha))
 	if xe.touch.endCaption == nil {
 		return
 	}
