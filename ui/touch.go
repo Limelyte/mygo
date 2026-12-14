@@ -90,6 +90,22 @@ const (
 	// refreshPull is how far a finger pulls content past its top, as it
 	// shows, to refresh; refreshing, the content rests that far down.
 	refreshPull = 60
+	// refreshPullCaption is where content rests while it refreshes when
+	// its pull has a caption (PullCaption): room for a line under the
+	// spinner.
+	refreshPullCaption = 78
+)
+
+// PullPhase is where a pull to refresh is, for its caption (PullCaption).
+type PullPhase int
+
+const (
+	// PullPulling: a finger pulls, not yet far enough to refresh.
+	PullPulling PullPhase = iota
+	// PullArmed: pulled far enough; letting go refreshes.
+	PullArmed
+	// PullRefreshing: refreshing, until its signal is false.
+	PullRefreshing
 )
 
 // touchExt is what an element does with fingers beyond the pointer's
@@ -103,6 +119,8 @@ type touchExt struct {
 	// refreshing and onRefresh are a pull to refresh's (PullToRefresh).
 	refreshing *Signal[bool]
 	onRefresh  func()
+	// caption is the line under a pull's spinner (PullCaption).
+	caption func(PullPhase) string
 }
 
 // touchOf returns what id does with fingers, made on first use.
@@ -176,6 +194,22 @@ func (el Element) PullToRefresh(refreshing *Signal[bool], fn func()) Element {
 	return el
 }
 
+// PullCaption puts a line of small text under a pull to refresh's spinner,
+// as fn returns it for where the pull is: what letting go will do while
+// it is armed, how far the refresh has got while it refreshes ("" for
+// none). It is asked again each frame the pull shows, so a refresh's
+// progress can count up; it must be quick and must not set signals.
+// With a caption, content rests a little lower while it refreshes, to
+// make room for the line.
+func (el Element) PullCaption(fn func(PullPhase) string) Element {
+	id := el.node()
+	if id == 0 {
+		return el
+	}
+	el.c.e.touchOf(id).caption = fn
+	return el
+}
+
 // fingers is what fingers do in a window: the engine's toucher.
 type fingers struct {
 	e  *engine
@@ -210,6 +244,10 @@ type overState struct {
 	gen       uint32
 	raw, over [2]float32
 	v         [2]float32
+	// armed says a finger has pulled it far enough to refresh, so the
+	// tick plays once as it crosses the line and again only after it
+	// went back under.
+	armed bool
 	// shown is the over that last painted where content stretches
 	// rather than moves (overscrollStretch).
 	shown     [2]float32
@@ -460,8 +498,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 		if o := f.overOf(was.target); o != nil && o.raw != ([2]float32{}) {
 			if tx := e.ext[was.target]; tx != nil && tx.touch != nil && tx.touch.refreshing != nil &&
 				-o.over[1] >= refreshPull && !tx.touch.refreshing.Peek() {
-				o.fired = true
-				f.haptic("light")
+				o.fired, o.armed = true, false
 				r := tx.touch
 				e.handle(func() {
 					r.refreshing.Set(true)
@@ -934,7 +971,23 @@ func (f *fingers) bandDim(id nodeID, axis int) float32 {
 // less and less far, as on a rubber band.
 func (f *fingers) setOver(id nodeID, o *overState, axis int) {
 	o.over[axis] = rubberband(o.raw[axis], f.bandDim(id, axis))
+	if axis == 1 && f.pulls(id) {
+		f.arm(id, o)
+	}
 	f.showOver(id, o)
+}
+
+// arm plays the pull to refresh's tick as the finger crosses the line
+// where letting go refreshes, as Mail's, and notes it went back under.
+func (f *fingers) arm(id nodeID, o *overState) {
+	armed := -o.over[1] >= refreshPull && f.holds(id) && f.refreshHold(id) == 0
+	if armed == o.armed {
+		return
+	}
+	o.armed = armed
+	if armed {
+		f.haptic("light")
+	}
 }
 
 // showOver moves what id holds to where its overscroll shows; on
@@ -1064,6 +1117,9 @@ func (f *fingers) settle(id nodeID) {
 // refreshes, as far as a pull to refresh.
 func (f *fingers) refreshHold(id nodeID) float32 {
 	if xe := f.e.ext[id]; xe != nil && xe.touch != nil && xe.touch.refreshing != nil && xe.touch.refreshing.Peek() {
+		if xe.touch.caption != nil {
+			return -refreshPullCaption
+		}
 		return -refreshPull
 	}
 	return 0
@@ -1274,6 +1330,10 @@ func (f *fingers) longPress() {
 
 // haptic plays a feel of the system's, on a device that has them.
 func (f *fingers) haptic(kind string) {
+	if h, ok := f.e.host.(*testHost); ok {
+		h.touch.Haptic(kind)
+		return
+	}
 	if h, ok := f.e.host.(*windowHost); ok {
 		if s, ok := h.conn.Surface.(platform.TouchSurface); ok {
 			s.Haptic(kind)
@@ -1452,6 +1512,37 @@ func (f *fingers) paint(p *Painter, id nodeID, box Rect) {
 		s, co := float32(sin), float32(cos)
 		p.Line(cx+co*5, cy+s*5, cx+co*10, cy+s*10, 2.5, c.Alpha(a))
 	}
+	f.paintCaption(p, id, box, cx, cy, pulled, spinning, alpha)
+}
+
+// paintCaption paints a pull's caption (PullCaption) under its spinner,
+// fading in with the pull.
+func (f *fingers) paintCaption(p *Painter, id nodeID, box Rect, cx, cy, pulled float32, spinning bool, alpha float32) {
+	xe := f.e.ext[id]
+	if xe == nil || xe.touch == nil || xe.touch.caption == nil || overscrollKind == overscrollStretch {
+		return
+	}
+	phase := PullPulling
+	switch {
+	case spinning:
+		phase = PullRefreshing
+	case pulled >= refreshPull:
+		phase = PullArmed
+	}
+	line := xe.touch.caption(phase)
+	if line == "" {
+		return
+	}
+	l := p.ShapeText(line, style.Of(style.FontSize(13), style.MaxLines(1)), box.W-32)
+	y := cy + 16
+	if y+l.Height > box.Y+pulled {
+		// Not yet room for it: it shows as the pull makes room.
+		alpha *= max(0, 1-(y+l.Height-box.Y-pulled)/l.Height)
+	}
+	if alpha <= 0 {
+		return
+	}
+	p.Text(l, cx-l.Width/2, y, p.e.theme.TextMuted.Alpha(alpha))
 }
 
 // stretchShare is how much of the distance content shows past its end it
