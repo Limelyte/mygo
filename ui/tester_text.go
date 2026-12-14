@@ -143,6 +143,15 @@ func (t *Tester) Wheel(p Point, dx, dy float32, precise bool, mods Modifiers) {
 	t.Frame()
 }
 
+// TouchpadScroll scrolls two fingers on a touchpad by (dx, dy) at p, as
+// macOS tells it: touched marks the fingers' first event, lifted their
+// leaving (which moves nothing), momentum the coasting after.
+func (t *Tester) TouchpadScroll(p Point, dx, dy float32, touched, lifted, momentum bool) {
+	t.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(p.X), Y: float64(p.Y), DX: float64(dx), DY: float64(dy),
+		Precise: true, Touched: touched, Lifted: lifted, Momentum: momentum})
+	t.Frame()
+}
+
 // KeyUp lets go of key, with mods held.
 func (t *Tester) KeyUp(mods Modifiers, key Key) {
 	t.e.event(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: platform.Key(key), Mods: platform.Modifiers(mods)})

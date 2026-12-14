@@ -57,13 +57,14 @@ type testTouch struct {
 	menu      []string
 	menuAt    Point
 	magnifier *Point
+	haptics   []string
 }
 
 func (h *testHost) touchSurface() platform.TouchSurface { return &h.touch }
 
 func (h *testHost) stackSurface() platform.StackSurface { return h.stack }
 
-func (s *testTouch) Haptic(string) {}
+func (s *testTouch) Haptic(kind string) { s.haptics = append(s.haptics, kind) }
 func (s *testTouch) ShowEditMenu(x, y float64, actions []string) {
 	s.menu, s.menuAt = actions, Point{float32(x), float32(y)}
 }
@@ -73,6 +74,10 @@ func (s *testTouch) ShowMagnifier(x, y float64) {
 }
 func (s *testTouch) HideMagnifier()        { s.magnifier = nil }
 func (s *testTouch) SetBackAvailable(bool) {}
+
+// Haptics returns the feels fingers played, in order ("light",
+// "medium"), as a device's Taptic Engine would.
+func (t *Tester) Haptics() []string { return t.h.touch.haptics }
 
 // EditMenu returns the commands of the system's edit menu showing over
 // a text a finger edits ("cut", "copy", "paste", "selectAll"), and

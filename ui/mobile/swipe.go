@@ -37,6 +37,10 @@ type SwipeOptions struct {
 	// Full lets a drag past most of the row run the action at its edge,
 	// the first of Leading or the last of Trailing, as Mail's full swipe.
 	Full bool
+	// Trackpad has two fingers on a touchpad swipe the row sideways, as
+	// Mail's on a Mac, and nothing else: a mouse's drag stays the list's,
+	// for choosing rows and dragging them away.
+	Trackpad bool
 }
 
 // SwipeState is how a SwipeRow rests, for the app to close it: its zero
@@ -217,12 +221,18 @@ func SwipeRow(s *SwipeState, o SwipeOptions, content func()) ui.Element {
 			return style.Of(style.Width(style.Fill), style.Background(style.Palette.Background),
 				style.X(x()), style.Scale(1), ui.Animate(d.transition()))
 		}))
-		d.on(face).OnClick(func() {
-			// A tap on the content of an open row closes it.
-			if !d.moved && rest.Peek() != 0 {
-				s.Close()
-			}
-		})
+		if o.Trackpad {
+			// The whole row takes the fingers: the face slides out from
+			// under the pointer as it goes.
+			box.OnScroll(d.wheel)
+		} else {
+			d.on(face).OnClick(func() {
+				// A tap on the content of an open row closes it.
+				if !d.moved && rest.Peek() != 0 {
+					s.Close()
+				}
+			})
+		}
 		d.bounds = func() (float32, float32) {
 			r := rest.Peek()
 			lo, hi := -trailing, leading

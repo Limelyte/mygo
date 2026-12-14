@@ -94,6 +94,120 @@ type drag struct {
 	from    float32
 	samples [4]sample
 	n       int
+	// wheelAt is how far a touchpad's scroll moved it, as wheel follows
+	// it; wheelGen counts its events, for the pause that ends it;
+	// coastUntil is until when the coasting after it is still its own.
+	wheelAt    float32
+	wheelGen   int
+	coastUntil time.Time
+}
+
+// phasesTold says the platform tells when fingers touch a touchpad and
+// lift (ScrollEvent.Touched, Lifted), so no pause ends a swipe.
+var phasesTold bool
+
+// passedAt is when a touchpad's scroll last went on to the list rather
+// than to a row: a list scrolling down keeps it, even where it turns
+// sideways for a moment over another row.
+var passedAt time.Time
+
+// passedGesture says the fingers on the touchpad now went to the list
+// first: where the platform tells when they touch (phasesTold), their
+// scroll stays the list's until they lift.
+var passedGesture bool
+
+// wheelEnd is how long a touchpad's scroll pauses before a row takes its
+// fingers as gone, where the platform does not say they lifted.
+const wheelEnd = 120 * time.Millisecond
+
+// wheel follows two fingers on a touchpad along the axis, as a finger on
+// a screen, for a row that a Mac's trackpad swipes: it takes a scroll
+// that starts sideways, follows it 1:1, and lets go as the fingers lift,
+// at their speed. A scroll that starts down the list is the list's.
+func (d *drag) wheel(ev ui.ScrollEvent) bool {
+	now := d.c.Now()
+	if !ev.Precise {
+		return false
+	}
+	along, across := -ev.DX, -ev.DY
+	if d.axis != style.Horizontal {
+		along, across = across, along
+	}
+	if ev.Touched || ev.Lifted {
+		phasesTold = true
+	}
+	if ev.Touched {
+		passedGesture = false
+	}
+	switch {
+	case ev.Lifted:
+		if d.dragging.Peek() {
+			d.letGo(now)
+			return true
+		}
+		return false
+	case ev.Momentum:
+		if d.dragging.Peek() {
+			// The fingers lifted with a throw, unsaid: let go at their
+			// speed.
+			d.letGo(now)
+		}
+		if now.Before(d.coastUntil) {
+			// The throw after a swipe is the swipe's, not the list's.
+			d.coastUntil = now.Add(wheelEnd)
+			return true
+		}
+		return false
+	}
+	if !d.dragging.Peek() {
+		if along == 0 && across == 0 {
+			return false
+		}
+		listing := passedGesture
+		if !phasesTold {
+			listing = now.Sub(passedAt) < 200*time.Millisecond
+		}
+		if listing || abs(along) <= abs(across)*1.5 {
+			passedAt, passedGesture = now, true
+			return false
+		}
+		d.wheelAt = d.at.Peek()
+		d.start, d.from, d.moved = 0, 0, true
+		d.lo, d.hi = float32(math.Inf(-1)), float32(math.Inf(1))
+		if d.bounds != nil {
+			d.lo, d.hi = d.bounds()
+		}
+		d.n = 0
+		d.sample(now, d.wheelAt)
+		d.dragging.Set(true)
+	}
+	d.wheelAt += along
+	d.sample(now, d.wheelAt)
+	d.at.Set(band(d.wheelAt, d.lo, d.hi))
+	if !phasesTold {
+		// No word of the fingers lifting comes on this platform: a pause
+		// is the lift.
+		d.wheelGen++
+		gen := d.wheelGen
+		d.c.After(wheelEnd, func() {
+			if gen == d.wheelGen && d.dragging.Peek() {
+				d.letGo(d.samples[0].t)
+			}
+		})
+	}
+	return true
+}
+
+// letGo ends a touchpad's swipe as fingers lift, at their speed then.
+func (d *drag) letGo(now time.Time) {
+	pos := d.at.Peek()
+	vel := d.velocity(now)
+	d.dragging.Set(false)
+	d.coastUntil = d.c.Now().Add(wheelEnd)
+	if d.release != nil {
+		d.release(pos, vel)
+	}
+	d.at.Set(0)
 }
 
 type sample struct {

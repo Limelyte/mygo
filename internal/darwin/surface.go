@@ -903,7 +903,9 @@ func scrollWheel(s *surface, ev id) {
 	}
 	swipe := s.swipe.swiping(phase)
 	mods := eventMods(ev)
-	taken := s.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: x, Y: y, DX: -dx, DY: -dy, Precise: precise, Momentum: momentum, Swipe: swipe, Mods: mods})
+	// NSEventPhase: began 1, ended 8, cancelled 16.
+	taken := s.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: x, Y: y, DX: -dx, DY: -dy, Precise: precise, Momentum: momentum, Swipe: swipe, Mods: mods,
+		Touched: phase&1 != 0, Lifted: phase&(8|16) != 0})
 	if !swipe {
 		return
 	}
