@@ -1598,13 +1598,12 @@ func (f *fingers) paintEnd(p *Painter, id nodeID, box Rect, pulled float32) {
 	c := p.e.theme.TextMuted
 	foot := box.Y + box.H
 	cx, cy := box.X+box.W/2, foot-pulled+18
-	// A chevron, flat as the pull starts, pointing up once armed.
-	tip := float32(5) * alpha
-	if !armed {
-		tip = 0
+	// A chevron pointing up, darker once letting go goes on.
+	if armed {
+		c = p.e.theme.Text
 	}
-	p.Line(cx-8, cy+tip/2, cx, cy-tip/2, 2.5, c.Alpha(alpha))
-	p.Line(cx, cy-tip/2, cx+8, cy+tip/2, 2.5, c.Alpha(alpha))
+	p.Line(cx-9, cy+4, cx, cy-4, 2.5, c.Alpha(alpha))
+	p.Line(cx, cy-4, cx+9, cy+4, 2.5, c.Alpha(alpha))
 	if xe.touch.endCaption == nil {
 		return
 	}
