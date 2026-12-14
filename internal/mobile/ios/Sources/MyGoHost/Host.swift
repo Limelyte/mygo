@@ -394,7 +394,11 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
             content.subtitle = c.subtitle
             content.body = c.body
             if !c.group.isEmpty { content.threadIdentifier = c.group }
-            if !c.silent { content.sound = .default }
+            if !c.silent {
+                // A sound the app ships, by name; one iOS cannot find plays its own.
+                content.sound = c.sound.isEmpty ? .default : UNNotificationSound(named: UNNotificationSoundName(c.sound))
+            }
+            if c.timeSensitive, #available(iOS 15.0, *) { content.interruptionLevel = .timeSensitive }
             let id = c.notificationID.isEmpty ? UUID().uuidString : c.notificationID
             center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
                 Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? ""))

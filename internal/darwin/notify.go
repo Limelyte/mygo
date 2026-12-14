@@ -175,7 +175,16 @@ func (b *Backend) addNotification(n *platform.Notification, done func(error)) {
 		}
 		send(content, "setBody:", uintptr(nsString(n.Body)))
 		if !n.Silent {
-			send(content, "setSound:", uintptr(send(class("UNNotificationSound"), "defaultSound")))
+			sound := send(class("UNNotificationSound"), "defaultSound")
+			if n.Sound != "" {
+				// A file of the app's bundle; one the system cannot find
+				// plays its own.
+				sound = send(class("UNNotificationSound"), "soundNamed:", uintptr(nsString(n.Sound)))
+			}
+			send(content, "setSound:", uintptr(sound))
+		}
+		if n.TimeSensitive && respondsTo(content, "setInterruptionLevel:") {
+			send(content, "setInterruptionLevel:", 2) // UNNotificationInterruptionLevelTimeSensitive
 		}
 		if n.Group != "" {
 			send(content, "setThreadIdentifier:", uintptr(nsString(n.Group)))

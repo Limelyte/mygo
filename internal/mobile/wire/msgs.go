@@ -1084,6 +1084,8 @@ type Notify struct {
 	Body           string
 	Group          string
 	Silent         bool
+	Sound          string
+	TimeSensitive  bool
 }
 
 func (m *Notify) Encode(w *Writer) {
@@ -1095,6 +1097,8 @@ func (m *Notify) Encode(w *Writer) {
 	w.String(m.Body)
 	w.String(m.Group)
 	w.Bool(m.Silent)
+	w.String(m.Sound)
+	w.Bool(m.TimeSensitive)
 }
 
 // Wait reports whether the caller waits for the host to run it.

@@ -1673,6 +1673,10 @@ type Notification struct {
 	Subtitle string
 	Body     string
 	Silent   bool
+	// Sound is a sound file the app ships, by name; empty is the system's.
+	Sound string
+	// TimeSensitive gets through Focus where the app is allowed to.
+	TimeSensitive bool
 	// Group gathers the notifications that share it (threadIdentifier on
 	// macOS).
 	Group string

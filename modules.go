@@ -1120,6 +1120,16 @@ type NotificationOptions struct {
 	Body     string
 	// Silent suppresses the notification sound.
 	Silent bool
+	// Sound is a sound file the app ships, by name, as chime.caf, played
+	// in place of the system's (macOS and iOS: a .caf, .aiff or .wav of
+	// 30 seconds at most in the resources directory). Empty, or a file the
+	// system cannot find, plays the system's. Silent wins.
+	Sound string
+	// TimeSensitive asks for the notification to get through Focus and
+	// stay on the Lock Screen a while (macOS 12, iOS 15): it needs the
+	// app's Time Sensitive Notifications entitlement, and the person may
+	// turn it off in Settings. Without them it shows as usual.
+	TimeSensitive bool
 	// Group gathers the notifications that share it in one stack of
 	// Notification Center (macOS), such as the messages of a conversation.
 	// Empty leaves them in the app's.
@@ -1307,8 +1317,11 @@ func (n *Notification) ShowContext(ctx context.Context) error {
 			Subtitle: n.opts.Subtitle,
 			Body:     n.opts.Body,
 			Silent:   n.opts.Silent,
+			Sound:    n.opts.Sound,
 			Group:    n.opts.Group,
 			Image:    n.opts.Image,
+			// Time Sensitive, as NotificationOptions says.
+			TimeSensitive: n.opts.TimeSensitive,
 		}
 		if s := n.opts.Sender; s != nil {
 			note.Sender = &platform.NotificationSender{ID: s.ID, Name: s.Name, Avatar: s.Avatar}
