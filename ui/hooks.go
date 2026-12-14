@@ -439,7 +439,11 @@ type ScrollEvent struct {
 	// scrolling a touchpad keeps on with after the fingers left it.
 	DX, DY            float32
 	Precise, Momentum bool
-	Mods              Modifiers
+	// Touched marks the first event of fingers on a touchpad, Lifted the
+	// one of their leaving it, which moves nothing: where the platform
+	// tells (macOS), for what follows the fingers as a drag.
+	Touched, Lifted bool
+	Mods            Modifiers
 }
 
 // Distance returns how far the scroll goes in DIPs, as scroll containers

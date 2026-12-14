@@ -431,7 +431,7 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 	case platform.PointerScroll:
 		e.setMods(Modifiers(ev.Mods))
 		e.wheel = ScrollEvent{X: float32(ev.X), Y: float32(ev.Y), DX: float32(ev.DX), DY: float32(ev.DY),
-			Precise: ev.Precise, Momentum: ev.Momentum, Mods: Modifiers(ev.Mods)}
+			Precise: ev.Precise, Momentum: ev.Momentum, Touched: ev.Touched, Lifted: ev.Lifted, Mods: Modifiers(ev.Mods)}
 		took, sideways := e.scroll(Point{float32(ev.X), float32(ev.Y)}, float32(ev.DX), float32(ev.DY), ev.Precise)
 		if ev.Swipe {
 			// A touchpad's swipe between pages goes on where nothing took

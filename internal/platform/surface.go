@@ -716,6 +716,11 @@ type SurfaceEvent struct {
 	Precise  bool
 	Momentum bool
 	Swipe    bool
+	// Lifted marks the scroll event of fingers leaving a touchpad, which
+	// moves nothing (macOS's phase ended or cancelled); Touched the first
+	// of fingers on it (phase began). Where the platform does not tell,
+	// both stay false.
+	Lifted, Touched bool
 	// Scale is PointerZoom's, and Rotation the radians clockwise two fingers
 	// turned since the last, on touch screens.
 	Scale, Rotation float64
