@@ -147,8 +147,19 @@ func (t *Tester) Wheel(p Point, dx, dy float32, precise bool, mods Modifiers) {
 // macOS tells it: touched marks the fingers' first event, lifted their
 // leaving (which moves nothing), momentum the coasting after.
 func (t *Tester) TouchpadScroll(p Point, dx, dy float32, touched, lifted, momentum bool) {
+	// As macOS tells them: the first event began, the leaving ended, the
+	// moves between moved, and the coasting after has none.
+	phase := platform.ScrollMoved
+	switch {
+	case momentum:
+		phase = platform.ScrollNoPhase
+	case touched:
+		phase = platform.ScrollBegan
+	case lifted:
+		phase = platform.ScrollEnded
+	}
 	t.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(p.X), Y: float64(p.Y), DX: float64(dx), DY: float64(dy),
-		Precise: true, Touched: touched, Lifted: lifted, Momentum: momentum})
+		Precise: true, Phase: phase, Momentum: momentum})
 	t.Frame()
 }
 
@@ -160,24 +171,16 @@ func (t *Tester) KeyUp(mods Modifiers, key Key) {
 
 // SetDark shows the window as the system shows dark apps, or light ones:
 // in the dark or light theme it follows the appearance with
-// (Context.SetThemes), unless the view set its own theme.
+// (Context.SetThemes), unless the view set its own theme. It records the
+// system's appearance either way, so SetTheme(nil) and SetThemes follow
+// it later, as they follow the desktop's in a window.
 func (t *Tester) SetDark(dark bool) {
 	e := t.e
+	e.systemDark, e.systemDarkSet = dark, true
 	if !e.themeSet {
-		light, darkT := lightTheme, darkTheme
-		if e.themes[0] != nil {
-			light, darkT = e.themes[0], e.themes[1]
-		}
-		th := light
-		if dark {
-			th = darkT
-		}
-		if e.themes[0] == nil {
-			// The default themes follow the desktop's settings
-			// (SetPreferences), as a window's do.
-			th = e.followed(th)
-		}
-		e.setTheme(th)
+		// The default themes follow the desktop's settings
+		// (SetPreferences), as a window's do.
+		e.applySystemTheme(dark)
 	}
 	t.Frame()
 }

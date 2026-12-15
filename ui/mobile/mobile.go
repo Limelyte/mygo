@@ -103,7 +103,7 @@ type drag struct {
 }
 
 // phasesTold says the platform tells when fingers touch a touchpad and
-// lift (ScrollEvent.Touched, Lifted), so no pause ends a swipe.
+// lift (ScrollEvent.Phase), so no pause ends a swipe.
 var phasesTold bool
 
 // passedAt is when a touchpad's scroll last went on to the list rather
@@ -133,14 +133,16 @@ func (d *drag) wheel(ev ui.ScrollEvent) bool {
 	if d.axis != style.Horizontal {
 		along, across = across, along
 	}
-	if ev.Touched || ev.Lifted {
+	touched := ev.Phase == ui.ScrollBegan
+	lifted := ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled
+	if ev.Phase != ui.ScrollNoPhase {
 		phasesTold = true
 	}
-	if ev.Touched {
+	if touched {
 		passedGesture = false
 	}
 	switch {
-	case ev.Lifted:
+	case lifted:
 		if d.dragging.Peek() {
 			d.letGo(now)
 			return true

@@ -127,6 +127,11 @@ public struct ThemeReply {
     public var reduceTransparency: Bool = false
     public var increaseContrast: Bool = false
     public var textScale: Double = 0
+    public var touchSlop: Double = 0
+    public var pagingTouchSlop: Double = 0
+    public var longPressTimeout: Int = 0
+    public var minimumFling: Double = 0
+    public var maximumFling: Double = 0
     public init() {}
     func encode(_ w: inout WireWriter) {
         w.bool(dark)
@@ -135,6 +140,11 @@ public struct ThemeReply {
         w.bool(reduceTransparency)
         w.bool(increaseContrast)
         w.float(textScale)
+        w.float(touchSlop)
+        w.float(pagingTouchSlop)
+        w.int(longPressTimeout)
+        w.float(minimumFling)
+        w.float(maximumFling)
     }
 }
 
@@ -387,12 +397,14 @@ public struct SetStackCall {
     public var titles: [String] = []
     public var keys: [String] = []
     public var hideTabs: [Bool] = []
+    public var preventPop: [Bool] = []
     public init() {}
     init(_ r: inout WireReader) {
         id = r.int()
         titles = r.strings()
         keys = r.strings()
         hideTabs = r.bools()
+        preventPop = r.bools()
     }
 }
 
@@ -732,8 +744,8 @@ public struct NotifyCall {
     public var body: String = ""
     public var group: String = ""
     public var silent: Bool = false
+    public var level: Int = 0
     public var sound: String = ""
-    public var timeSensitive: Bool = false
     public var actionIDs: [String] = []
     public var actionTitles: [String] = []
     public var actionFlags: [String] = []
@@ -747,8 +759,8 @@ public struct NotifyCall {
         body = r.string()
         group = r.string()
         silent = r.bool()
+        level = r.int()
         sound = r.string()
-        timeSensitive = r.bool()
         actionIDs = r.strings()
         actionTitles = r.strings()
         actionFlags = r.strings()
@@ -769,6 +781,16 @@ public struct KeepAwakeCall {
     public init() {}
     init(_ r: inout WireReader) {
         on = r.bool()
+    }
+}
+
+public struct KeepRunningCall {
+    public var on: Bool = false
+    public var reason: String = ""
+    public init() {}
+    init(_ r: inout WireReader) {
+        on = r.bool()
+        reason = r.string()
     }
 }
 
@@ -1348,6 +1370,56 @@ public struct SetTitleScrollCall {
     }
 }
 
+public struct PictureInPictureCall {
+    public var id: Int = 0
+    public var player: Int = 0
+    public var x: Double = 0
+    public var y: Double = 0
+    public var width: Double = 0
+    public var height: Double = 0
+    public var auto: Bool = false
+    public init() {}
+    init(_ r: inout WireReader) {
+        id = r.int()
+        player = r.int()
+        x = r.float()
+        y = r.float()
+        width = r.float()
+        height = r.float()
+        auto = r.bool()
+    }
+}
+
+public struct ReleasePictureInPictureCall {
+    public var player: Int = 0
+    public init() {}
+    init(_ r: inout WireReader) {
+        player = r.int()
+    }
+}
+
+public struct ReleasePictureInPictureReply {
+    public init() {}
+    func encode(_ w: inout WireWriter) {
+    }
+}
+
+public struct TogglePictureInPictureCall {
+    public var player: Int = 0
+    public init() {}
+    init(_ r: inout WireReader) {
+        player = r.int()
+    }
+}
+
+public struct PictureInPictureRestoredCall {
+    public var player: Int = 0
+    public init() {}
+    init(_ r: inout WireReader) {
+        player = r.int()
+    }
+}
+
 public struct SetNotificationCategoryCall {
     public var id: String = ""
     public var actionIDs: [String] = []
@@ -1378,7 +1450,7 @@ public protocol HostCalls: AnyObject {
     func appInfo() -> AppInfoReply
     /// the name of the system's time zone; any thread
     func timeZone() -> TimeZoneReply
-    /// the appearance and the accessibility preferences
+    /// the appearance, the accessibility preferences, and the thresholds of touch gestures where the system has its own (Android's ViewConfiguration), in DIPs, DIPs a second and milliseconds, 0 for MyGo's
     func theme() -> ThemeReply
     /// the appearance the app asks for: "light", "dark" or "system"
     func setAppearance(_ c: SetAppearanceCall)
@@ -1409,7 +1481,7 @@ public protocol HostCalls: AnyObject {
     /// shows Child over Parent in Parent's stack, under a bar with its Title and a back button
     func pushWindow(_ c: PushWindowCall)
     func popWindow(_ c: PopWindowCall)
-    /// a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming
+    /// a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. PreventPop makes the back button report StackPopAttempt and disables swipe-back on iOS. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming
     func setStack(_ c: SetStackCall) -> SetStackReply
     /// the surface shows the page of the stack's last screen, after SetStack or StackPopped
     func stackShown(_ c: StackShownCall)
@@ -1452,6 +1524,8 @@ public protocol HostCalls: AnyObject {
     func removeAllNotifications()
     /// keeps the screen on while the app shows
     func keepAwake(_ c: KeepAwakeCall)
+    /// keeps the app running a while in the background, for work the user started (Power.KeepRunning): iOS's background task, Android's short foreground service with Reason in its notification; On is false once the last hold is released
+    func keepRunning(_ c: KeepRunningCall)
     func networkStatus() -> NetworkStatusReply
     /// starts NetworkChanged
     func watchNetwork()
@@ -1521,6 +1595,14 @@ public protocol HostCalls: AnyObject {
     func setSheetDetent(_ c: SetSheetDetentCall)
     /// updates the host navigation bar's scroll offset for large title collapse
     func setTitleScroll(_ c: SetTitleScrollCall)
+    /// readies picture in picture for Player, the AVPlayer of a video window ID shows at X, Y, Width, Height, auto-starting in the background when Auto
+    func pictureInPicture(_ c: PictureInPictureCall)
+    /// stops and forgets Player's picture in picture; Go waits for it before it releases Player, which an earlier PictureInPicture still in the queue takes
+    func releasePictureInPicture(_ c: ReleasePictureInPictureCall) -> ReleasePictureInPictureReply
+    /// moves Player's video into or out of picture in picture
+    func togglePictureInPicture(_ c: TogglePictureInPictureCall)
+    /// the app shows Player's video again: the system may finish restoring it
+    func pictureInPictureRestored(_ c: PictureInPictureRestoredCall)
     /// the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text
     func setNotificationCategory(_ c: SetNotificationCategoryCall)
     /// the app is done with NotificationResponse Req: the system may suspend it
@@ -1698,123 +1780,138 @@ public func dispatchCall(_ h: HostCalls, _ buf: UnsafeRawBufferPointer) -> [UInt
         h.keepAwake(KeepAwakeCall(&r))
         return nil
     case 56:
+        h.keepRunning(KeepRunningCall(&r))
+        return nil
+    case 57:
         h.networkStatus().encode(&w)
         return w.buf
-    case 57:
+    case 58:
         h.watchNetwork()
         return nil
-    case 58:
+    case 59:
         h.battery().encode(&w)
         return w.buf
-    case 59:
+    case 60:
         h.setSystemBars(SetSystemBarsCall(&r))
         return nil
-    case 60:
+    case 61:
         h.setOrientations(SetOrientationsCall(&r))
         return nil
-    case 61:
+    case 62:
         h.share(ShareCall(&r))
         return nil
-    case 62:
+    case 63:
         h.saveFile(SaveFileCall(&r))
         return nil
-    case 63:
+    case 64:
         h.clipboardImage().encode(&w)
         return w.buf
-    case 64:
+    case 65:
         h.setClipboardImage(SetClipboardImageCall(&r))
         return nil
-    case 65:
+    case 66:
         h.popupMenu(PopupMenuCall(&r))
         return nil
-    case 66:
+    case 67:
         h.setBarItems(SetBarItemsCall(&r))
         return nil
-    case 67:
+    case 68:
         h.pluginCall(PluginCallCall(&r))
         return nil
-    case 68:
+    case 69:
         h.audioOpen(AudioOpenCall(&r)).encode(&w)
         return w.buf
-    case 69:
+    case 70:
         h.audioWrite(AudioWriteCall(&r)).encode(&w)
         return w.buf
-    case 70:
+    case 71:
         h.audioClose().encode(&w)
         return w.buf
-    case 71:
+    case 72:
         h.haptic(HapticCall(&r))
         return nil
-    case 72:
+    case 73:
         h.requestFrame(RequestFrameCall(&r))
         return nil
-    case 73:
+    case 74:
         h.setTextInput(SetTextInputCall(&r))
         return nil
-    case 74:
+    case 75:
         h.setCursor(SetCursorCall(&r))
         return nil
-    case 75:
+    case 76:
         h.accessibilityChanged(AccessibilityChangedCall(&r))
         return nil
-    case 76:
+    case 77:
         h.announce(AnnounceCall(&r))
         return nil
-    case 77:
+    case 78:
         h.showMenu(ShowMenuCall(&r))
         return nil
-    case 78:
+    case 79:
         h.hideMenu(HideMenuCall(&r))
         return nil
-    case 79:
+    case 80:
         h.setBackAvailable(SetBackAvailableCall(&r))
         return nil
-    case 80:
+    case 81:
         h.showMagnifier(ShowMagnifierCall(&r))
         return nil
-    case 81:
+    case 82:
         h.hideMagnifier(HideMagnifierCall(&r))
         return nil
-    case 82:
+    case 83:
         h.textMetrics(TextMetricsCall(&r)).encode(&w)
         return w.buf
-    case 83:
+    case 84:
         h.measureText(MeasureTextCall(&r)).encode(&w)
         return w.buf
-    case 84:
+    case 85:
         h.textAdvances(TextAdvancesCall(&r)).encode(&w)
         return w.buf
-    case 85:
+    case 86:
         h.measureTextRun(MeasureTextRunCall(&r)).encode(&w)
         return w.buf
-    case 86:
+    case 87:
         h.drawText(DrawTextCall(&r)).encode(&w)
         return w.buf
-    case 87:
+    case 88:
         h.registerFont(RegisterFontCall(&r)).encode(&w)
         return w.buf
-    case 88:
+    case 89:
         h.setFrameRate(SetFrameRateCall(&r))
         return nil
-    case 89:
+    case 90:
         h.setTabTitle(SetTabTitleCall(&r))
         return nil
-    case 90:
+    case 91:
         h.presentSheet(PresentSheetCall(&r))
         return nil
-    case 91:
+    case 92:
         h.dismissSheet(DismissSheetCall(&r))
         return nil
-    case 92:
+    case 93:
         h.setSheetDetent(SetSheetDetentCall(&r))
         return nil
-    case 93:
+    case 94:
         h.setTitleScroll(SetTitleScrollCall(&r))
         return nil
-    case 94:
+    case 95:
+        h.pictureInPicture(PictureInPictureCall(&r))
+        return nil
+    case 96:
+        h.releasePictureInPicture(ReleasePictureInPictureCall(&r)).encode(&w)
+        return w.buf
+    case 97:
+        h.togglePictureInPicture(TogglePictureInPictureCall(&r))
+        return nil
+    case 98:
+        h.pictureInPictureRestored(PictureInPictureRestoredCall(&r))
+        return nil
+    case 99:
         h.setNotificationCategory(SetNotificationCategoryCall(&r))
         return nil
-    case 95:
+    case 100:
         h.notificationResponseDone(NotificationResponseDoneCall(&r))
         return nil
     default:
@@ -1877,8 +1974,8 @@ public enum Event {
         w.uvarint(9)
         return w.buf
     }
-    /// the window's size in DIPs, the scale, and the insets of what covers it: the system's bars, the cutout, the keyboard
-    public static func resized(id: Int, width: Double, height: Double, scale: Double, safeTop: Double, safeLeft: Double, safeBottom: Double, safeRight: Double, keyboard: Double) -> [UInt8] {
+    /// the window's size in DIPs, the scale, and the insets of what covers it: the system's bars, the cutout, the keyboard; the regions the system reserves, as x, y, width and height in DIPs each: where the screen divides in two (a foldable's fold) and what it occludes (a camera); and the edge the system stands its bars on in a column, "left" or "right", or ""
+    public static func resized(id: Int, width: Double, height: Double, scale: Double, safeTop: Double, safeLeft: Double, safeBottom: Double, safeRight: Double, keyboard: Double, divisions: [Double], occlusions: [Double], verticalBar: String) -> [UInt8] {
         var w = WireWriter()
         w.uvarint(10)
         w.int(id)
@@ -1890,6 +1987,9 @@ public enum Event {
         w.float(safeBottom)
         w.float(safeRight)
         w.float(keyboard)
+        w.floats(divisions)
+        w.floats(occlusions)
+        w.string(verticalBar)
         return w.buf
     }
     /// the system's gesture of going back, as it goes: Phase is "started", "progress" or "cancelled"
@@ -2152,12 +2252,12 @@ public enum Event {
         w.string(notificationID)
         return w.buf
     }
-    /// the display refreshes: draw a frame if one was asked for. At is when the frame shows, in seconds since 1970, or 0 where the host does not tell
-    public static func frame(id: Int, at: Double) -> [UInt8] {
+    /// the display refreshes: draw a frame if one was asked for; Time is the target presentation timestamp in seconds of the host's monotonic clock, or 0
+    public static func frame(id: Int, time: Double) -> [UInt8] {
         var w = WireWriter()
         w.uvarint(44)
         w.int(id)
-        w.float(at)
+        w.float(time)
         return w.buf
     }
     /// the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone
@@ -2179,8 +2279,8 @@ public enum Event {
         w.int(id)
         return w.buf
     }
-    /// a finger, a pen or a mouse: Phase is "down", "move", "up" or "cancel", Kind "touch", "pen" or "mouse"
-    public static func touch(id: Int, pointer: Int, phase: String, kind: String, x: Double, y: Double, pressure: Double, buttons: Int, time: Double) -> [UInt8] {
+    /// a finger, a pen or a mouse: Phase is "down", "move", "up" or "cancel", Kind "touch", "pen" or "mouse"; Time is seconds of the host's monotonic clock, and pen angles are degrees
+    public static func touch(id: Int, pointer: Int, phase: String, kind: String, x: Double, y: Double, pressure: Double, buttons: Int, time: Double, tiltX: Int, tiltY: Int, twist: Int) -> [UInt8] {
         var w = WireWriter()
         w.uvarint(47)
         w.int(id)
@@ -2192,6 +2292,9 @@ public enum Event {
         w.float(pressure)
         w.int(buttons)
         w.float(time)
+        w.int(tiltX)
+        w.int(tiltY)
+        w.int(twist)
         return w.buf
     }
     /// a mouse's or a trackpad's scrolling, in DIPs
@@ -2358,10 +2461,41 @@ public enum Event {
         w.float(dy)
         return w.buf
     }
+    /// Player's video went into or out of picture in picture
+    public static func pictureInPictureChanged(player: Int, active: Bool) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(66)
+        w.int(player)
+        w.bool(active)
+        return w.buf
+    }
+    /// the user asked for Player's video back from picture in picture; the host completes it on PictureInPictureRestored
+    public static func pictureInPictureRestore(player: Int) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(67)
+        w.int(player)
+        return w.buf
+    }
+    /// text or a link shared with the app on Android
+    public static func openShare(text: String, url: String) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(68)
+        w.string(text)
+        w.string(url)
+        return w.buf
+    }
+    /// the user tapped the back button of the screen with Key and PreventPop on iOS
+    public static func stackPopAttempt(id: Int, key: String) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(69)
+        w.int(id)
+        w.string(key)
+        return w.buf
+    }
     /// the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers
     public static func notificationResponse(req: Int, notificationID: String, action: String, text: String, data: String) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(66)
+        w.uvarint(70)
         w.int(req)
         w.string(notificationID)
         w.string(action)

@@ -461,7 +461,8 @@ func (m *migration) styleChain(call *ast.CallExpr) ast.Expr {
 			m.todo(call, ".Draggable takes a *ui.Signal[ui.Point] in 1.0, not a pointer: keep "+exprString(u.X)+" in a signal and pass it")
 		}
 	}
-	if typedMethods[name][m.rootName(sel.X)] {
+	// A method Element has too stays where 1.0 code has it: it builds there.
+	if typedMethods[name][m.rootName(sel.X)] && (m.old || !typedOverElement[name]) {
 		return m.typedFirst(call, sel)
 	}
 	if m.isMethod(name, sel.X, len(call.Args)) {
@@ -572,8 +573,8 @@ func (m *migration) textRoot(e ast.Expr) bool {
 }
 
 // rootName is the name of what a chain of calls starts with: a function
-// of ui, a function of the package returning an element, or a context's
-// Root; "" when it starts elsewhere.
+// of ui, terminal.View, a function of the package returning an element,
+// or a context's Root; "" when it starts elsewhere.
 func (m *migration) rootName(e ast.Expr) string {
 	for {
 		call, ok := e.(*ast.CallExpr)
@@ -586,6 +587,9 @@ func (m *migration) rootName(e ast.Expr) string {
 		}
 		if m.isUI(fun, "") {
 			return fun.(*ast.SelectorExpr).Sel.Name
+		}
+		if m.isTerminalView(fun) {
+			return "terminal.View"
 		}
 		switch f := fun.(type) {
 		case *ast.Ident:
@@ -702,7 +706,7 @@ func replace(n ast.Node, fn func(ast.Expr) ast.Expr) {
 	replaceValue(reflect.ValueOf(n), fn)
 }
 
-var exprType = reflect.TypeOf((*ast.Expr)(nil)).Elem()
+var exprType = reflect.TypeFor[ast.Expr]()
 
 func replaceValue(v reflect.Value, fn func(ast.Expr) ast.Expr) {
 	switch v.Kind() {
@@ -797,7 +801,8 @@ func (m *migration) isMethod(name string, x ast.Expr, n int) bool {
 // typedFirst moves call, a method of the element the chain's function
 // makes (as a text input's Placeholder), down the chain, before the
 // methods of ui.Element there (as the Style the migration made), which
-// return a plain ui.Element.
+// return a plain ui.Element. Element may have a method of that name too,
+// which does less (its ReadOnly only tells assistive technology).
 func (m *migration) typedFirst(call *ast.CallExpr, sel *ast.SelectorExpr) ast.Expr {
 	root := m.rootName(sel.X)
 	// The calls of the chain, from the outermost.
