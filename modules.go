@@ -1162,6 +1162,75 @@ type NotificationAction struct {
 	Title string
 	// Destructive draws it as one that removes something.
 	Destructive bool
+	// Text makes the button ask for a line of text, as a Reply button
+	// does: NotificationResponse.Text has it. Placeholder is the field's
+	// hint. macOS and iOS.
+	Text        bool
+	Placeholder string
+}
+
+// NotificationResponse is the user's choice of one of a notification's
+// Actions: see Application.OnNotificationResponse.
+type NotificationResponse struct {
+	// ID is the notification's ID; for a push, what the system names it.
+	ID     string
+	Action string
+	// Text is what a button that asks for text was given.
+	Text string
+	// Data is a push notification's payload, as JSON; nil for the app's own.
+	Data []byte
+
+	mu    sync.Mutex
+	holds int
+	done  func()
+}
+
+// Hold keeps the app running for the work the response asks for, such
+// as sending a reply, until release is called: iOS suspends an app a
+// button ran in the background once its listeners return and no hold is
+// left, or after some 25 seconds. Calling release more than once does
+// nothing.
+func (r *NotificationResponse) Hold() (release func()) {
+	r.mu.Lock()
+	r.holds++
+	r.mu.Unlock()
+	var once sync.Once
+	return func() { once.Do(r.release) }
+}
+
+func (r *NotificationResponse) release() {
+	r.mu.Lock()
+	r.holds--
+	done := r.holds == 0 && r.done != nil
+	f := r.done
+	if done {
+		r.done = nil
+	}
+	r.mu.Unlock()
+	if done {
+		f()
+	}
+}
+
+// SetNotificationCategory names a set of buttons for push notifications
+// whose payload names the category: aps.category on iOS, where the app
+// sets it as it starts, as a push can come before it runs. Their choice
+// reaches Application.OnNotificationResponse. Elsewhere it does nothing.
+func SetNotificationCategory(id string, actions []NotificationAction) {
+	c, ok := backend().(platform.NotificationCategories)
+	if !ok {
+		return
+	}
+	c.SetNotificationCategory(id, platformActions(actions))
+}
+
+func platformActions(actions []NotificationAction) []platform.NotificationAction {
+	var out []platform.NotificationAction
+	for _, x := range actions {
+		out = append(out, platform.NotificationAction{ID: x.ID, Title: x.Title, Destructive: x.Destructive,
+			Text: x.Text, Placeholder: x.Placeholder})
+	}
+	return out
 }
 
 // NotificationSender is the sender of an incoming direct message.
@@ -1326,9 +1395,7 @@ func (n *Notification) ShowContext(ctx context.Context) error {
 		if s := n.opts.Sender; s != nil {
 			note.Sender = &platform.NotificationSender{ID: s.ID, Name: s.Name, Avatar: s.Avatar}
 		}
-		for _, x := range n.opts.Actions {
-			note.Actions = append(note.Actions, platform.NotificationAction{ID: x.ID, Title: x.Title, Destructive: x.Destructive})
-		}
+		note.Actions = platformActions(n.opts.Actions)
 		backend().ShowNotification(note, func(err error) {
 			complete(err, false)
 			if canceled {
@@ -1396,7 +1463,8 @@ func (n *Notification) OnAction(fn func(action string)) (off func()) {
 	return n.onAction.add(fn, false)
 }
 
-func notificationAction(id, action string) {
+func notificationAction(p platform.NotificationResponse) {
+	id, action := p.ID, p.Action
 	notifications.Lock()
 	n := notifications.byID[id]
 	notifications.Unlock()
@@ -1404,6 +1472,9 @@ func notificationAction(id, action string) {
 		fire1(&n.onAction, action)
 	}
 	fire2(&App.onNotificationAction, id, action)
+	r := &NotificationResponse{ID: id, Action: action, Text: p.Text, Data: p.Data, holds: 1, done: p.Done}
+	fire1(&App.onNotificationReply, r)
+	r.release()
 }
 
 func notificationClicked(id string) {

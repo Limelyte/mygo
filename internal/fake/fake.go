@@ -38,6 +38,7 @@ type Backend struct {
 	Quits       int
 
 	mu             sync.Mutex
+	categories     map[string][]platform.NotificationAction
 	noSession      bool // SetNoSessionState
 	windows        []*Window
 	trayIDs        []string
@@ -599,7 +600,31 @@ func (b *Backend) Notification(id string) *platform.Notification {
 func (b *Backend) ClickNotification(id string) { b.h.NotificationClicked(id) }
 
 // ActNotification chooses the action of a notification, as the user does.
-func (b *Backend) ActNotification(id, action string) { b.h.NotificationAction(id, action) }
+func (b *Backend) ActNotification(id, action string) {
+	b.h.NotificationAction(platform.NotificationResponse{ID: id, Action: action})
+}
+
+// ReplyNotification chooses a notification's button that asks for text,
+// with text.
+func (b *Backend) ReplyNotification(id, action, text string) {
+	b.h.NotificationAction(platform.NotificationResponse{ID: id, Action: action, Text: text})
+}
+
+// NotificationCategory is the buttons SetNotificationCategory named id.
+func (b *Backend) NotificationCategory(id string) []platform.NotificationAction {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.categories[id]
+}
+
+func (b *Backend) SetNotificationCategory(id string, actions []platform.NotificationAction) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.categories == nil {
+		b.categories = map[string][]platform.NotificationAction{}
+	}
+	b.categories[id] = actions
+}
 
 // Window is a fake native window. Scripts evaluated in it are recorded.
 type Window struct {

@@ -734,6 +734,10 @@ public struct NotifyCall {
     public var silent: Bool = false
     public var sound: String = ""
     public var timeSensitive: Bool = false
+    public var actionIDs: [String] = []
+    public var actionTitles: [String] = []
+    public var actionFlags: [String] = []
+    public var actionPlaceholders: [String] = []
     public init() {}
     init(_ r: inout WireReader) {
         req = r.int()
@@ -745,6 +749,10 @@ public struct NotifyCall {
         silent = r.bool()
         sound = r.string()
         timeSensitive = r.bool()
+        actionIDs = r.strings()
+        actionTitles = r.strings()
+        actionFlags = r.strings()
+        actionPlaceholders = r.strings()
     }
 }
 
@@ -1340,6 +1348,30 @@ public struct SetTitleScrollCall {
     }
 }
 
+public struct SetNotificationCategoryCall {
+    public var id: String = ""
+    public var actionIDs: [String] = []
+    public var actionTitles: [String] = []
+    public var actionFlags: [String] = []
+    public var actionPlaceholders: [String] = []
+    public init() {}
+    init(_ r: inout WireReader) {
+        id = r.string()
+        actionIDs = r.strings()
+        actionTitles = r.strings()
+        actionFlags = r.strings()
+        actionPlaceholders = r.strings()
+    }
+}
+
+public struct NotificationResponseDoneCall {
+    public var req: Int = 0
+    public init() {}
+    init(_ r: inout WireReader) {
+        req = r.int()
+    }
+}
+
 /// The calls Go makes of the host, on the main thread.
 public protocol HostCalls: AnyObject {
     /// the app's bundle and the system's settings, asked once at start
@@ -1489,6 +1521,10 @@ public protocol HostCalls: AnyObject {
     func setSheetDetent(_ c: SetSheetDetentCall)
     /// updates the host navigation bar's scroll offset for large title collapse
     func setTitleScroll(_ c: SetTitleScrollCall)
+    /// the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text
+    func setNotificationCategory(_ c: SetNotificationCategoryCall)
+    /// the app is done with NotificationResponse Req: the system may suspend it
+    func notificationResponseDone(_ c: NotificationResponseDoneCall)
 }
 
 /// Runs a call on h and encodes its reply, nil for a call not waited for.
@@ -1774,6 +1810,12 @@ public func dispatchCall(_ h: HostCalls, _ buf: UnsafeRawBufferPointer) -> [UInt
         return nil
     case 93:
         h.setTitleScroll(SetTitleScrollCall(&r))
+        return nil
+    case 94:
+        h.setNotificationCategory(SetNotificationCategoryCall(&r))
+        return nil
+    case 95:
+        h.notificationResponseDone(NotificationResponseDoneCall(&r))
         return nil
     default:
         return nil
@@ -2314,6 +2356,17 @@ public enum Event {
         w.float(x)
         w.float(y)
         w.float(dy)
+        return w.buf
+    }
+    /// the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers
+    public static func notificationResponse(req: Int, notificationID: String, action: String, text: String, data: String) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(66)
+        w.int(req)
+        w.string(notificationID)
+        w.string(action)
+        w.string(text)
+        w.string(data)
         return w.buf
     }
 }

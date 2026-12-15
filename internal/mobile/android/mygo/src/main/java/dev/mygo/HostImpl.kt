@@ -678,6 +678,10 @@ object HostImpl : HostCalls {
         (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(c.notificationID, 0)
     }
 
+    // Buttons on notifications are not drawn on Android yet: nothing to name.
+    override fun setNotificationCategory(c: SetNotificationCategoryCall) {}
+    override fun notificationResponseDone(c: NotificationResponseDoneCall) {}
+
     override fun removeAllNotifications() {
         (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
     }

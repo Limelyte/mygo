@@ -98,6 +98,7 @@ type Application struct {
 
 	onNotificationClick  listeners[func(string)]
 	onNotificationAction listeners[func(string, string)]
+	onNotificationReply  listeners[func(*NotificationResponse)]
 
 	// fileExtensions is the immutable set of runtime extensions. mu guards
 	// replacing it and taking a snapshot for command-line file delivery.
@@ -696,6 +697,16 @@ func (a *Application) OnNotificationAction(fn func(id, action string)) (off func
 	return a.onNotificationAction.add(fn, false)
 }
 
+// OnNotificationResponse is called as the user chooses one of a
+// notification's Actions, after OnNotificationAction, with the text a
+// button that asks for text was given and a push notification's payload:
+// also for the buttons of a push's category (SetNotificationCategory),
+// which no Notification of this run showed. On iOS a button can run the
+// app in the background for it: Hold keeps it running for the work.
+func (a *Application) OnNotificationResponse(fn func(r *NotificationResponse)) (off func()) {
+	return a.onNotificationReply.add(fn, false)
+}
+
 // OnWindowCreated is called for every new window.
 func (a *Application) OnWindowCreated(fn func(w *Window)) (off func()) {
 	return a.onWindowCreated.add(fn, false)
@@ -847,9 +858,9 @@ func (appHandler) PowerEvent(event string) {
 	}
 	Power.event(event)
 }
-func (appHandler) HotkeyPressed(id int)                 { GlobalShortcut.pressed(id) }
-func (appHandler) NotificationClicked(id string)        { notificationClicked(id) }
-func (appHandler) NotificationAction(id, action string) { notificationAction(id, action) }
+func (appHandler) HotkeyPressed(id int)                               { GlobalShortcut.pressed(id) }
+func (appHandler) NotificationClicked(id string)                      { notificationClicked(id) }
+func (appHandler) NotificationAction(r platform.NotificationResponse) { notificationAction(r) }
 
 func (appHandler) NetworkChanged(s platform.NetworkStatus) { Network.changed(networkStatus(s)) }
 func (appHandler) HotkeyBound(id int, keys string)         { GlobalShortcut.bound(id, keys) }

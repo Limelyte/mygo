@@ -420,8 +420,36 @@ func (b *Backend) ShowNotification(n *platform.Notification, done func(error)) {
 		e.Decode(&r)
 		done(errorOf(e.Error))
 	})
+	ids, titles, flags, holders := actionFields(n.Actions)
 	b.call(&wire.Notify{Req: req, NotificationID: n.ID, Title: n.Title, Subtitle: n.Subtitle, Body: n.Body,
-		Group: n.Group, Silent: n.Silent, Sound: n.Sound, TimeSensitive: n.TimeSensitive}, nil)
+		Group: n.Group, Silent: n.Silent, Sound: n.Sound, TimeSensitive: n.TimeSensitive,
+		ActionIDs: ids, ActionTitles: titles, ActionFlags: flags, ActionPlaceholders: holders}, nil)
+}
+
+// SetNotificationCategory names a set of buttons, as a push names its
+// category (aps.category).
+func (b *Backend) SetNotificationCategory(id string, actions []platform.NotificationAction) {
+	ids, titles, flags, holders := actionFields(actions)
+	b.call(&wire.SetNotificationCategory{ID: id, ActionIDs: ids, ActionTitles: titles, ActionFlags: flags, ActionPlaceholders: holders}, nil)
+}
+
+// actionFields are a notification's buttons as the wire has them: a
+// button's flags hold d (destructive) and t (asks for text).
+func actionFields(actions []platform.NotificationAction) (ids, titles, flags, holders []string) {
+	for _, a := range actions {
+		f := ""
+		if a.Destructive {
+			f += "d"
+		}
+		if a.Text {
+			f += "t"
+		}
+		ids = append(ids, a.ID)
+		titles = append(titles, a.Title)
+		flags = append(flags, f)
+		holders = append(holders, a.Placeholder)
+	}
+	return
 }
 
 func (b *Backend) RemoveNotification(id string) {

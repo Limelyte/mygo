@@ -112,7 +112,8 @@ var calls = []msg{
 
 	{name: "Notify", doc: "a local notification; NotifyDone answers once the system has it",
 		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Title", "string"), f("Subtitle", "string"),
-			f("Body", "string"), f("Group", "string"), f("Silent", "bool"), f("Sound", "string"), f("TimeSensitive", "bool")}},
+			f("Body", "string"), f("Group", "string"), f("Silent", "bool"), f("Sound", "string"), f("TimeSensitive", "bool"),
+			f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionFlags", "strings"), f("ActionPlaceholders", "strings")}},
 	{name: "RemoveNotification", args: []field{f("NotificationID", "string")}},
 	{name: "RemoveAllNotifications"},
 	{name: "KeepAwake", doc: "keeps the screen on while the app shows", args: []field{f("On", "bool")}},
@@ -194,6 +195,10 @@ var calls = []msg{
 		args: []field{f("ID", "int"), f("Index", "int"), f("Animated", "bool")}},
 	{name: "SetTitleScroll", doc: "updates the host navigation bar's scroll offset for large title collapse",
 		args: []field{f("ID", "int"), f("Y", "float")}},
+	{name: "SetNotificationCategory", doc: "the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text",
+		args: []field{f("ID", "string"), f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionFlags", "strings"), f("ActionPlaceholders", "strings")}},
+	{name: "NotificationResponseDone", doc: "the app is done with NotificationResponse Req: the system may suspend it",
+		args: []field{f("Req", "int")}},
 }
 
 // events go from the host to Go.
@@ -295,4 +300,6 @@ var events = []msg{
 		args: []field{f("ID", "int"), f("Index", "int")}},
 	{name: "ScrollsAt", doc: "whether the content of window ID takes a vertical finger drag at (X, Y) in direction DY (> 0 down, < 0 up)", wait: true,
 		args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"), f("DY", "float")}, reply: []field{f("Taken", "bool")}},
+	{name: "NotificationResponse", doc: "the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers",
+		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Action", "string"), f("Text", "string"), f("Data", "string")}},
 }

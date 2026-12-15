@@ -299,8 +299,8 @@ type AppHandler interface {
 	HotkeyBound(id int, keys string)
 	NotificationClicked(id string)
 	// NotificationAction is called when the user chooses one of a
-	// notification's Actions.
-	NotificationAction(id, action string)
+	// notification's Actions, or of a push notification's category.
+	NotificationAction(r NotificationResponse)
 	// MediaCommand reports a media key or a remote command for what
 	// NowPlaying shows; position is where MediaSeek asks to go.
 	MediaCommand(cmd MediaCommand, position time.Duration)
@@ -1690,10 +1690,32 @@ type Notification struct {
 	Actions []NotificationAction
 }
 
-// NotificationAction is a button of a notification.
+// NotificationAction is a button of a notification. Text makes it ask
+// for a line of text, Placeholder that field's hint.
 type NotificationAction struct {
 	ID, Title   string
 	Destructive bool
+	Text        bool
+	Placeholder string
+}
+
+// NotificationResponse is the user's choice of one of a notification's
+// buttons.
+type NotificationResponse struct {
+	ID, Action string
+	// Text is what a button that asks for text was given.
+	Text string
+	// Data is a push notification's payload, as JSON; nil for the app's own.
+	Data []byte
+	// Done tells the system the app is done with the response (iOS may
+	// suspend the app then); nil where it need not be told.
+	Done func()
+}
+
+// NotificationCategories is a backend with named sets of buttons, which
+// push notifications name in their payload (aps.category on iOS).
+type NotificationCategories interface {
+	SetNotificationCategory(id string, actions []NotificationAction)
 }
 
 // NotificationSender describes an incoming direct message's sender.

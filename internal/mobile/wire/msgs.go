@@ -4,168 +4,171 @@ package wire
 
 // Numbers of calls.
 const (
-	CallAppInfo                = 1
-	CallTimeZone               = 2
-	CallTheme                  = 3
-	CallSetAppearance          = 4
-	CallScreen                 = 5
-	CallLog                    = 6
-	CallCreateWindow           = 7
-	CallFirstFrame             = 8
-	CallPlaceViews             = 9
-	CallShowWindow             = 10
-	CallHideWindow             = 11
-	CallCloseWindow            = 12
-	CallSetBackground          = 13
-	CallFocus                  = 14
-	CallSetTitle               = 15
-	CallCreateTabs             = 16
-	CallAddTab                 = 17
-	CallShowTabs               = 18
-	CallSelectTab              = 19
-	CallSetTabBadge            = 20
-	CallCloseTabs              = 21
-	CallPushWindow             = 22
-	CallPopWindow              = 23
-	CallSetStack               = 24
-	CallStackShown             = 25
-	CallLoadURL                = 26
-	CallLoadHTML               = 27
-	CallReload                 = 28
-	CallStopLoading            = 29
-	CallGoBack                 = 30
-	CallGoForward              = 31
-	CallEval                   = 32
-	CallCallAsync              = 33
-	CallSetZoom                = 34
-	CallSetUserAgent           = 35
-	CallSetUserScripts         = 36
-	CallCapturePage            = 37
-	CallUserAgent              = 38
-	CallSchemeRespond          = 39
-	CallSchemeData             = 40
-	CallSchemeFinish           = 41
-	CallSchemeFail             = 42
-	CallMessageBox             = 43
-	CallOpenFiles              = 44
-	CallShareFile              = 45
-	CallClipboardText          = 46
-	CallSetClipboardText       = 47
-	CallOpenURL                = 48
-	CallSecretGet              = 49
-	CallSecretSet              = 50
-	CallSecretDelete           = 51
-	CallNotify                 = 52
-	CallRemoveNotification     = 53
-	CallRemoveAllNotifications = 54
-	CallKeepAwake              = 55
-	CallNetworkStatus          = 56
-	CallWatchNetwork           = 57
-	CallBattery                = 58
-	CallSetSystemBars          = 59
-	CallSetOrientations        = 60
-	CallShare                  = 61
-	CallSaveFile               = 62
-	CallClipboardImage         = 63
-	CallSetClipboardImage      = 64
-	CallPopupMenu              = 65
-	CallSetBarItems            = 66
-	CallPluginCall             = 67
-	CallAudioOpen              = 68
-	CallAudioWrite             = 69
-	CallAudioClose             = 70
-	CallHaptic                 = 71
-	CallRequestFrame           = 72
-	CallSetTextInput           = 73
-	CallSetCursor              = 74
-	CallAccessibilityChanged   = 75
-	CallAnnounce               = 76
-	CallShowMenu               = 77
-	CallHideMenu               = 78
-	CallSetBackAvailable       = 79
-	CallShowMagnifier          = 80
-	CallHideMagnifier          = 81
-	CallTextMetrics            = 82
-	CallMeasureText            = 83
-	CallTextAdvances           = 84
-	CallMeasureTextRun         = 85
-	CallDrawText               = 86
-	CallRegisterFont           = 87
-	CallSetFrameRate           = 88
-	CallSetTabTitle            = 89
-	CallPresentSheet           = 90
-	CallDismissSheet           = 91
-	CallSetSheetDetent         = 92
-	CallSetTitleScroll         = 93
+	CallAppInfo                  = 1
+	CallTimeZone                 = 2
+	CallTheme                    = 3
+	CallSetAppearance            = 4
+	CallScreen                   = 5
+	CallLog                      = 6
+	CallCreateWindow             = 7
+	CallFirstFrame               = 8
+	CallPlaceViews               = 9
+	CallShowWindow               = 10
+	CallHideWindow               = 11
+	CallCloseWindow              = 12
+	CallSetBackground            = 13
+	CallFocus                    = 14
+	CallSetTitle                 = 15
+	CallCreateTabs               = 16
+	CallAddTab                   = 17
+	CallShowTabs                 = 18
+	CallSelectTab                = 19
+	CallSetTabBadge              = 20
+	CallCloseTabs                = 21
+	CallPushWindow               = 22
+	CallPopWindow                = 23
+	CallSetStack                 = 24
+	CallStackShown               = 25
+	CallLoadURL                  = 26
+	CallLoadHTML                 = 27
+	CallReload                   = 28
+	CallStopLoading              = 29
+	CallGoBack                   = 30
+	CallGoForward                = 31
+	CallEval                     = 32
+	CallCallAsync                = 33
+	CallSetZoom                  = 34
+	CallSetUserAgent             = 35
+	CallSetUserScripts           = 36
+	CallCapturePage              = 37
+	CallUserAgent                = 38
+	CallSchemeRespond            = 39
+	CallSchemeData               = 40
+	CallSchemeFinish             = 41
+	CallSchemeFail               = 42
+	CallMessageBox               = 43
+	CallOpenFiles                = 44
+	CallShareFile                = 45
+	CallClipboardText            = 46
+	CallSetClipboardText         = 47
+	CallOpenURL                  = 48
+	CallSecretGet                = 49
+	CallSecretSet                = 50
+	CallSecretDelete             = 51
+	CallNotify                   = 52
+	CallRemoveNotification       = 53
+	CallRemoveAllNotifications   = 54
+	CallKeepAwake                = 55
+	CallNetworkStatus            = 56
+	CallWatchNetwork             = 57
+	CallBattery                  = 58
+	CallSetSystemBars            = 59
+	CallSetOrientations          = 60
+	CallShare                    = 61
+	CallSaveFile                 = 62
+	CallClipboardImage           = 63
+	CallSetClipboardImage        = 64
+	CallPopupMenu                = 65
+	CallSetBarItems              = 66
+	CallPluginCall               = 67
+	CallAudioOpen                = 68
+	CallAudioWrite               = 69
+	CallAudioClose               = 70
+	CallHaptic                   = 71
+	CallRequestFrame             = 72
+	CallSetTextInput             = 73
+	CallSetCursor                = 74
+	CallAccessibilityChanged     = 75
+	CallAnnounce                 = 76
+	CallShowMenu                 = 77
+	CallHideMenu                 = 78
+	CallSetBackAvailable         = 79
+	CallShowMagnifier            = 80
+	CallHideMagnifier            = 81
+	CallTextMetrics              = 82
+	CallMeasureText              = 83
+	CallTextAdvances             = 84
+	CallMeasureTextRun           = 85
+	CallDrawText                 = 86
+	CallRegisterFont             = 87
+	CallSetFrameRate             = 88
+	CallSetTabTitle              = 89
+	CallPresentSheet             = 90
+	CallDismissSheet             = 91
+	CallSetSheetDetent           = 92
+	CallSetTitleScroll           = 93
+	CallSetNotificationCategory  = 94
+	CallNotificationResponseDone = 95
 )
 
 // Numbers of events.
 const (
-	EventReady               = 1
-	EventActive              = 2
-	EventBackground          = 3
-	EventThemeChanged        = 4
-	EventLocaleChanged       = 5
-	EventTimeZoneChanged     = 6
-	EventOpenURLs            = 7
-	EventMemoryWarning       = 8
-	EventTerminating         = 9
-	EventResized             = 10
-	EventBackGesture         = 11
-	EventStatusBarTapped     = 12
-	EventViewPressed         = 13
-	EventPluginResult        = 14
-	EventPluginEvent         = 15
-	EventNetworkChanged      = 16
-	EventShareResult         = 17
-	EventMenuPicked          = 18
-	EventBarItemClicked      = 19
-	EventTabSelected         = 20
-	EventStackPopped         = 21
-	EventPopped              = 22
-	EventBackPressed         = 23
-	EventMessage             = 24
-	EventWillNavigate        = 25
-	EventNewWindow           = 26
-	EventPageState           = 27
-	EventNavigationStarted   = 28
-	EventNavigationCommitted = 29
-	EventLoadFinished        = 30
-	EventLoadFailed          = 31
-	EventClosedByPage        = 32
-	EventWindowFront         = 33
-	EventProcessGone         = 34
-	EventPermissionRequested = 35
-	EventSchemeRequest       = 36
-	EventSchemeCancel        = 37
-	EventAsyncResult         = 38
-	EventCaptured            = 39
-	EventMessageBoxResult    = 40
-	EventFilesResult         = 41
-	EventNotifyDone          = 42
-	EventNotificationClicked = 43
-	EventFrame               = 44
-	EventSurfaceChanged      = 45
-	EventSurfaceDestroyed    = 46
-	EventTouch               = 47
-	EventScroll              = 48
-	EventKey                 = 49
-	EventTextReplace         = 50
-	EventTextMark            = 51
-	EventTextUnmark          = 52
-	EventTextDelete          = 53
-	EventTextSelect          = 54
-	EventTextCommand         = 55
-	EventTextState           = 56
-	EventTextRange           = 57
-	EventTextBounds          = 58
-	EventTextIndexAt         = 59
-	EventTextInputEnded      = 60
-	EventAccessibilityTree   = 61
-	EventAccessibilityAction = 62
-	EventSheetDismissed      = 63
-	EventSheetDetent         = 64
-	EventScrollsAt           = 65
+	EventReady                = 1
+	EventActive               = 2
+	EventBackground           = 3
+	EventThemeChanged         = 4
+	EventLocaleChanged        = 5
+	EventTimeZoneChanged      = 6
+	EventOpenURLs             = 7
+	EventMemoryWarning        = 8
+	EventTerminating          = 9
+	EventResized              = 10
+	EventBackGesture          = 11
+	EventStatusBarTapped      = 12
+	EventViewPressed          = 13
+	EventPluginResult         = 14
+	EventPluginEvent          = 15
+	EventNetworkChanged       = 16
+	EventShareResult          = 17
+	EventMenuPicked           = 18
+	EventBarItemClicked       = 19
+	EventTabSelected          = 20
+	EventStackPopped          = 21
+	EventPopped               = 22
+	EventBackPressed          = 23
+	EventMessage              = 24
+	EventWillNavigate         = 25
+	EventNewWindow            = 26
+	EventPageState            = 27
+	EventNavigationStarted    = 28
+	EventNavigationCommitted  = 29
+	EventLoadFinished         = 30
+	EventLoadFailed           = 31
+	EventClosedByPage         = 32
+	EventWindowFront          = 33
+	EventProcessGone          = 34
+	EventPermissionRequested  = 35
+	EventSchemeRequest        = 36
+	EventSchemeCancel         = 37
+	EventAsyncResult          = 38
+	EventCaptured             = 39
+	EventMessageBoxResult     = 40
+	EventFilesResult          = 41
+	EventNotifyDone           = 42
+	EventNotificationClicked  = 43
+	EventFrame                = 44
+	EventSurfaceChanged       = 45
+	EventSurfaceDestroyed     = 46
+	EventTouch                = 47
+	EventScroll               = 48
+	EventKey                  = 49
+	EventTextReplace          = 50
+	EventTextMark             = 51
+	EventTextUnmark           = 52
+	EventTextDelete           = 53
+	EventTextSelect           = 54
+	EventTextCommand          = 55
+	EventTextState            = 56
+	EventTextRange            = 57
+	EventTextBounds           = 58
+	EventTextIndexAt          = 59
+	EventTextInputEnded       = 60
+	EventAccessibilityTree    = 61
+	EventAccessibilityAction  = 62
+	EventSheetDismissed       = 63
+	EventSheetDetent          = 64
+	EventScrollsAt            = 65
+	EventNotificationResponse = 66
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -1077,15 +1080,19 @@ func (m *SecretDeleteReply) Decode(r *Reader) {
 
 // Notify is a local notification; NotifyDone answers once the system has it.
 type Notify struct {
-	Req            int
-	NotificationID string
-	Title          string
-	Subtitle       string
-	Body           string
-	Group          string
-	Silent         bool
-	Sound          string
-	TimeSensitive  bool
+	Req                int
+	NotificationID     string
+	Title              string
+	Subtitle           string
+	Body               string
+	Group              string
+	Silent             bool
+	Sound              string
+	TimeSensitive      bool
+	ActionIDs          []string
+	ActionTitles       []string
+	ActionFlags        []string
+	ActionPlaceholders []string
 }
 
 func (m *Notify) Encode(w *Writer) {
@@ -1099,6 +1106,10 @@ func (m *Notify) Encode(w *Writer) {
 	w.Bool(m.Silent)
 	w.String(m.Sound)
 	w.Bool(m.TimeSensitive)
+	w.Strings(m.ActionIDs)
+	w.Strings(m.ActionTitles)
+	w.Strings(m.ActionFlags)
+	w.Strings(m.ActionPlaceholders)
 }
 
 // Wait reports whether the caller waits for the host to run it.
@@ -1927,6 +1938,40 @@ func (m *SetTitleScroll) Encode(w *Writer) {
 
 // Wait reports whether the caller waits for the host to run it.
 func (*SetTitleScroll) Wait() bool { return false }
+
+// SetNotificationCategory is the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text.
+type SetNotificationCategory struct {
+	ID                 string
+	ActionIDs          []string
+	ActionTitles       []string
+	ActionFlags        []string
+	ActionPlaceholders []string
+}
+
+func (m *SetNotificationCategory) Encode(w *Writer) {
+	w.Uvarint(CallSetNotificationCategory)
+	w.String(m.ID)
+	w.Strings(m.ActionIDs)
+	w.Strings(m.ActionTitles)
+	w.Strings(m.ActionFlags)
+	w.Strings(m.ActionPlaceholders)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*SetNotificationCategory) Wait() bool { return false }
+
+// NotificationResponseDone is the app is done with NotificationResponse Req: the system may suspend it.
+type NotificationResponseDone struct {
+	Req int
+}
+
+func (m *NotificationResponseDone) Encode(w *Writer) {
+	w.Uvarint(CallNotificationResponseDone)
+	w.Int(m.Req)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*NotificationResponseDone) Wait() bool { return false }
 
 // ReadyEvent is the app finished launching.
 type ReadyEvent struct {
@@ -2880,6 +2925,23 @@ type ScrollsAtReply struct {
 
 func (m *ScrollsAtReply) Encode(w *Writer) {
 	w.Bool(m.Taken)
+}
+
+// NotificationResponseEvent is the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers.
+type NotificationResponseEvent struct {
+	Req            int
+	NotificationID string
+	Action         string
+	Text           string
+	Data           string
+}
+
+func (m *NotificationResponseEvent) Decode(r *Reader) {
+	m.Req = r.Int()
+	m.NotificationID = r.String()
+	m.Action = r.String()
+	m.Text = r.String()
+	m.Data = r.String()
 }
 
 // EventWaits reports whether the host waits for the reply of event op.

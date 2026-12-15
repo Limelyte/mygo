@@ -255,6 +255,15 @@ func (b *Backend) handle(msg []byte) []byte {
 		var e wire.NotificationClickedEvent
 		e.Decode(&r)
 		b.h.NotificationClicked(e.NotificationID)
+	case wire.EventNotificationResponse:
+		var e wire.NotificationResponseEvent
+		e.Decode(&r)
+		resp := platform.NotificationResponse{ID: e.NotificationID, Action: e.Action, Text: e.Text,
+			Done: func() { b.call(&wire.NotificationResponseDone{Req: e.Req}, nil) }}
+		if e.Data != "" {
+			resp.Data = []byte(e.Data)
+		}
+		b.h.NotificationAction(resp)
 	default:
 		if !b.handleNavigation(op, &r) {
 			b.handleSurface(op, &r, &w)

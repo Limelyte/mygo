@@ -85,7 +85,14 @@ func registerNotificationDelegate() {
 				theBackend.runOnMain(func() { theBackend.h.NotificationClicked(ident) })
 			case "com.apple.UNNotificationDismissActionIdentifier":
 			default:
-				theBackend.runOnMain(func() { theBackend.h.NotificationAction(ident, action) })
+				// A button that asks for text answers with it.
+				text := ""
+				if respondsTo(resp, "userText") {
+					text = goString(send(resp, "userText"))
+				}
+				theBackend.runOnMain(func() {
+					theBackend.h.NotificationAction(platform.NotificationResponse{ID: ident, Action: action, Text: text})
+				})
 			}
 			callBlock(handler)
 		}),
@@ -291,19 +298,44 @@ func (b *Backend) notificationCategory(actions []platform.NotificationAction) st
 		if a.Destructive {
 			key.WriteString("!")
 		}
+		if a.Text {
+			fmt.Fprintf(&key, "?%s", a.Placeholder)
+		}
 	}
 	ident := key.String()
 	if b.notifyCategories[ident] != 0 {
 		return ident
 	}
+	b.setCategory(ident, actions)
+	return ident
+}
+
+// SetNotificationCategory names a set of buttons, as a push names its
+// category.
+func (b *Backend) SetNotificationCategory(ident string, actions []platform.NotificationAction) {
+	if !b.NotificationsSupported() {
+		return
+	}
+	b.runOnMain(func() { b.setCategory(ident, actions) })
+}
+
+func (b *Backend) setCategory(ident string, actions []platform.NotificationAction) {
 	if b.notifyCategories == nil {
 		b.notifyCategories = map[string]id{}
+	}
+	if old := b.notifyCategories[ident]; old != 0 {
+		release(old)
 	}
 	var objs []id
 	for _, a := range actions {
 		opts := uintptr(0)
 		if a.Destructive {
 			opts |= 1 << 1 // UNNotificationActionOptionDestructive
+		}
+		if a.Text {
+			objs = append(objs, send(class("UNTextInputNotificationAction"), "actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:",
+				uintptr(nsString(a.ID)), uintptr(nsString(a.Title)), opts, uintptr(nsString(a.Title)), uintptr(nsString(a.Placeholder))))
+			continue
 		}
 		objs = append(objs, send(class("UNNotificationAction"), "actionWithIdentifier:title:options:",
 			uintptr(nsString(a.ID)), uintptr(nsString(a.Title)), opts))
@@ -316,5 +348,4 @@ func (b *Backend) notificationCategory(actions []platform.NotificationAction) st
 		all = append(all, c)
 	}
 	send(notificationCenter(), "setNotificationCategories:", uintptr(send(class("NSSet"), "setWithArray:", uintptr(nsArray(all...)))))
-	return ident
 }

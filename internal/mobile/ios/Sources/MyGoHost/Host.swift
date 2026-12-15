@@ -384,6 +384,17 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 
     func notify(_ c: NotifyCall) {
         let center = UNUserNotificationCenter.current()
+        // The buttons' category, named by what it holds, as macOS does.
+        var category = ""
+        if !c.actionIDs.isEmpty {
+            category = "mygo"
+            for i in c.actionIDs.indices {
+                category += "|\(c.actionIDs[i])=\(Host.at(c.actionTitles, i))!\(Host.at(c.actionFlags, i))?\(Host.at(c.actionPlaceholders, i))"
+            }
+            if categories[category] == nil {
+                setCategory(category, c.actionIDs, c.actionTitles, c.actionFlags, c.actionPlaceholders)
+            }
+        }
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             guard granted else {
                 Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? "mygo: notifications are not allowed"))
@@ -399,6 +410,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
                 content.sound = c.sound.isEmpty ? .default : UNNotificationSound(named: UNNotificationSoundName(c.sound))
             }
             if c.timeSensitive, #available(iOS 15.0, *) { content.interruptionLevel = .timeSensitive }
+            if !category.isEmpty { content.categoryIdentifier = category }
             let id = c.notificationID.isEmpty ? UUID().uuidString : c.notificationID
             center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
                 Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? ""))
@@ -419,11 +431,73 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
         let n = response.notification
+        switch response.actionIdentifier {
+        case UNNotificationDefaultActionIdentifier:
+            break
+        case UNNotificationDismissActionIdentifier:
+            done()
+            return
+        default:
+            // A button: Go does what it asks, maybe with the app in the
+            // background, and says when it is done; iOS gives some 30 s.
+            let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""
+            var data = ""
+            if n.request.trigger is UNPushNotificationTrigger {
+                var info: [String: Any] = [:]
+                for (k, v) in n.request.content.userInfo where JSONSerialization.isValidJSONObject([v]) { info["\(k)"] = v }
+                if let d = try? JSONSerialization.data(withJSONObject: info) { data = String(decoding: d, as: UTF8.self) }
+            }
+            let id = n.request.identifier, action = response.actionIdentifier
+            DispatchQueue.main.async {
+                self.nextResponse += 1
+                let req = self.nextResponse
+                self.responses[req] = done
+                DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finishResponse(req) }
+                Go.send(Event.notificationResponse(req: req, notificationID: id, action: action, text: text, data: data))
+            }
+            return
+        }
         if n.request.trigger is UNPushNotificationTrigger {
             PluginHost.applicationEvent(.pushOpened(n.request.content.userInfo))
         }
         Go.send(Event.notificationClicked(notificationID: n.request.identifier))
         done()
+    }
+
+    /// Notification categories by name: the center keeps one set of them.
+    private var categories: [String: UNNotificationCategory] = [:]
+    private var responses: [Int: () -> Void] = [:]
+    private var nextResponse = 0
+
+    static func at(_ a: [String], _ i: Int) -> String { i < a.count ? a[i] : "" }
+
+    func setNotificationCategory(_ c: SetNotificationCategoryCall) {
+        setCategory(c.id, c.actionIDs, c.actionTitles, c.actionFlags, c.actionPlaceholders)
+    }
+
+    /// Main thread only.
+    private func setCategory(_ id: String, _ ids: [String], _ titles: [String], _ flags: [String], _ holders: [String]) {
+        var actions: [UNNotificationAction] = []
+        for i in ids.indices {
+            let f = Host.at(flags, i)
+            let title = Host.at(titles, i)
+            let opts: UNNotificationActionOptions = f.contains("d") ? [.destructive] : []
+            if f.contains("t") {
+                actions.append(UNTextInputNotificationAction(identifier: ids[i], title: title, options: opts,
+                                                             textInputButtonTitle: title, textInputPlaceholder: Host.at(holders, i)))
+            } else {
+                actions.append(UNNotificationAction(identifier: ids[i], title: title, options: opts))
+            }
+        }
+        categories[id] = UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories.values))
+    }
+
+    func notificationResponseDone(_ c: NotificationResponseDoneCall) { finishResponse(c.req) }
+
+    /// Main thread only.
+    private func finishResponse(_ req: Int) {
+        if let done = responses.removeValue(forKey: req) { done() }
     }
 
     func removeNotification(_ c: RemoveNotificationCall) {

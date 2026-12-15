@@ -752,6 +752,10 @@ class NotifyCall(
     @JvmField var silent: Boolean = false,
     @JvmField var sound: String = "",
     @JvmField var timeSensitive: Boolean = false,
+    @JvmField var actionIDs: List<String> = emptyList(),
+    @JvmField var actionTitles: List<String> = emptyList(),
+    @JvmField var actionFlags: List<String> = emptyList(),
+    @JvmField var actionPlaceholders: List<String> = emptyList(),
 ) {
     constructor(r: WireReader) : this() {
         req = r.int()
@@ -763,6 +767,10 @@ class NotifyCall(
         silent = r.bool()
         sound = r.string()
         timeSensitive = r.bool()
+        actionIDs = r.strings()
+        actionTitles = r.strings()
+        actionFlags = r.strings()
+        actionPlaceholders = r.strings()
     }
 }
 
@@ -1357,6 +1365,30 @@ class SetTitleScrollCall(
     }
 }
 
+class SetNotificationCategoryCall(
+    @JvmField var id: String = "",
+    @JvmField var actionIDs: List<String> = emptyList(),
+    @JvmField var actionTitles: List<String> = emptyList(),
+    @JvmField var actionFlags: List<String> = emptyList(),
+    @JvmField var actionPlaceholders: List<String> = emptyList(),
+) {
+    constructor(r: WireReader) : this() {
+        id = r.string()
+        actionIDs = r.strings()
+        actionTitles = r.strings()
+        actionFlags = r.strings()
+        actionPlaceholders = r.strings()
+    }
+}
+
+class NotificationResponseDoneCall(
+    @JvmField var req: Long = 0L,
+) {
+    constructor(r: WireReader) : this() {
+        req = r.int()
+    }
+}
+
 /** The calls Go makes of the host, on the UI thread. */
 interface HostCalls {
     /** the app's bundle and the system's settings, asked once at start */
@@ -1506,6 +1538,10 @@ interface HostCalls {
     fun setSheetDetent(c: SetSheetDetentCall)
     /** updates the host navigation bar's scroll offset for large title collapse */
     fun setTitleScroll(c: SetTitleScrollCall)
+    /** the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text */
+    fun setNotificationCategory(c: SetNotificationCategoryCall)
+    /** the app is done with NotificationResponse Req: the system may suspend it */
+    fun notificationResponseDone(c: NotificationResponseDoneCall)
 }
 
 /** Runs a call on h and encodes its reply, null for a call not waited for. */
@@ -1606,6 +1642,8 @@ fun dispatchCall(h: HostCalls, buf: ByteArray): ByteArray? {
         91 -> h.dismissSheet(DismissSheetCall(r))
         92 -> h.setSheetDetent(SetSheetDetentCall(r))
         93 -> h.setTitleScroll(SetTitleScrollCall(r))
+        94 -> h.setNotificationCategory(SetNotificationCategoryCall(r))
+        95 -> h.notificationResponseDone(NotificationResponseDoneCall(r))
     }
     return null
 }
@@ -2144,6 +2182,17 @@ object Event {
         w.float(x)
         w.float(y)
         w.float(dy)
+        return w.toByteArray()
+    }
+    /** the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers */
+    @JvmStatic fun notificationResponse(req: Long, notificationID: String, action: String, text: String, data: String): ByteArray {
+        val w = WireWriter()
+        w.uvarint(66)
+        w.int(req)
+        w.string(notificationID)
+        w.string(action)
+        w.string(text)
+        w.string(data)
         return w.toByteArray()
     }
 }

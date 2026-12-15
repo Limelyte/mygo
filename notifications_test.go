@@ -304,3 +304,46 @@ func TestNotificationActions(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// TestNotificationReply: a button that asks for text reaches the
+// platform as one, its text reaches OnNotificationResponse, and a named
+// category reaches the platform for pushes.
+func TestNotificationReply(t *testing.T) {
+	var got []string
+	off := App.OnNotificationResponse(func(r *NotificationResponse) { got = append(got, r.ID+" "+r.Action+" "+r.Text) })
+	defer off()
+	showNotification(t, NotificationOptions{ID: "mail:8", Title: "Ada", Actions: []NotificationAction{
+		{ID: "archive", Title: "Archive"}, {ID: "reply", Title: "Reply", Text: true, Placeholder: "Message"}}})
+	shown := fb.Notification("mail:8")
+	if shown == nil || len(shown.Actions) != 2 || !shown.Actions[1].Text || shown.Actions[1].Placeholder != "Message" {
+		t.Fatalf("shown: %+v", shown)
+	}
+	onMain(func() { fb.ReplyNotification("mail:8", "reply", "On my way") })
+	if !slices.Equal(got, []string{"mail:8 reply On my way"}) {
+		t.Errorf("got %q", got)
+	}
+	SetNotificationCategory("mail", []NotificationAction{{ID: "trash", Title: "Trash", Destructive: true}, {ID: "reply", Title: "Reply", Text: true}})
+	if c := fb.NotificationCategory("mail"); len(c) != 2 || !c[0].Destructive || !c[1].Text {
+		t.Errorf("category: %+v", c)
+	}
+}
+
+// TestNotificationResponseHold: the system hears the app is done once
+// the listeners returned and every hold is released, once.
+func TestNotificationResponseHold(t *testing.T) {
+	var release func()
+	off := App.OnNotificationResponse(func(r *NotificationResponse) { release = r.Hold() })
+	defer off()
+	dones := 0
+	onMain(func() {
+		notificationAction(platform.NotificationResponse{ID: "x", Action: "archive", Done: func() { dones++ }})
+	})
+	if dones != 0 {
+		t.Fatalf("done before release: %d", dones)
+	}
+	release()
+	release()
+	if dones != 1 {
+		t.Errorf("dones = %d", dones)
+	}
+}
