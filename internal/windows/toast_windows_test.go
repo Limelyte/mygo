@@ -39,7 +39,8 @@ func TestToastActivatorRoutesClicks(t *testing.T) {
 	if hr := comCall(f, 3, 0, uintptr(unsafe.Pointer(&cbIID)), uintptr(unsafe.Pointer(&cb))); failed(hr) || cb == 0 {
 		t.Fatalf("CreateInstance %#x", hr)
 	}
-	if hr := comCall(f, 3, 1, uintptr(unsafe.Pointer(&cbIID)), uintptr(unsafe.Pointer(&cb))); uint32(hr) != classENoAggregation {
+	var agg uintptr = 1
+	if hr := comCall(f, 3, 1, uintptr(unsafe.Pointer(&cbIID)), uintptr(unsafe.Pointer(&agg))); uint32(hr) != classENoAggregation || agg != 0 {
 		t.Fatal("aggregation")
 	}
 	app := utf16z("MyGo.Test")

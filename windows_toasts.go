@@ -3,6 +3,7 @@ package mygo
 import (
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/internal/platform"
 )
@@ -69,10 +70,17 @@ var openedForToast = func() bool {
 	return ok
 }()
 
-// takeToastArg removes platform.ToastActivatedArg from a command line.
+// takeToastArg removes platform.ToastActivatedArg from a command line,
+// with the -Embedding that COM adds to the command line of the class's
+// LocalServer32 when it starts the app for a click.
 func takeToastArg(args []string) ([]string, bool) {
-	if i := slices.Index(args, platform.ToastActivatedArg); i > 0 {
-		return slices.Delete(slices.Clone(args), i, i+1), true
+	i := slices.Index(args, platform.ToastActivatedArg)
+	if i <= 0 {
+		return args, false
 	}
-	return args, false
+	args = slices.Delete(slices.Clone(args), i, i+1)
+	rest := slices.DeleteFunc(args[1:], func(a string) bool {
+		return strings.EqualFold(a, "-Embedding") || strings.EqualFold(a, "/Embedding")
+	})
+	return args[:1+len(rest)], true
 }
