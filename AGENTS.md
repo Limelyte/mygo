@@ -186,7 +186,9 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   The location, imagepicker, camera, videoplayer, biometrics, sensors and
   push plugins are for phones, with Swift and Kotlin beside the Go, which
   their `mygo-plugin.json`'s `mobile` names: they reach it with
-  `mygo.Native`, and an app has none of it unless it imports them. Package
+  `mygo.Native`, and an app has none of it unless it imports them;
+  biometrics also asks LocalAuthentication on macOS through purego
+  (`native_mac.go`). Package
   `ui/mobile` is phones' widgets on ui's public API.
   The permissionflow plugin, after PermissionFlow, is Go on desktops:
   TCC's permissions through purego on macOS, with a panel of AppKit under

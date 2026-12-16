@@ -40,6 +40,11 @@ type QuitEvent struct {
 	// process may end once the quit listeners return, so they must do
 	// their work synchronously (see Application.OnBeforeQuit).
 	SessionEnding bool
+	// Relaunch is true when the quit is App.Relaunch's, as the updater's
+	// Relaunch Now: the app starts again once it quits. A listener that
+	// keeps other quits, such as a menu bar app that closes its window on
+	// the Dock's Quit, lets this one through.
+	Relaunch bool
 }
 
 // NavigateEvent is passed to Page.OnWillNavigate listeners. Preventing it

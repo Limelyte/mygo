@@ -2140,7 +2140,12 @@ func TestNextZoom(t *testing.T) {
 
 func TestQuitCanBeCanceled(t *testing.T) {
 	w, _ := testWindow(t, WindowOptions{})
-	off := App.OnBeforeQuit(func(e *QuitEvent) { e.PreventDefault() })
+	off := App.OnBeforeQuit(func(e *QuitEvent) {
+		if e.Relaunch {
+			t.Error("a plain quit says Relaunch")
+		}
+		e.PreventDefault()
+	})
 	if onMainValue(fb.QuitRequested) {
 		t.Fatal("quit was not canceled by OnBeforeQuit")
 	}

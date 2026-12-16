@@ -93,6 +93,9 @@ func TestDockMenuAndRelaunch(t *testing.T) {
 	canceled := make(chan struct{}, 1)
 	allowed := onMainValue(func() int { return fb.ForegroundAllowed })
 	off := App.OnBeforeQuit(func(e *QuitEvent) {
+		if !e.Relaunch {
+			t.Error("a relaunch's quit does not say Relaunch")
+		}
 		if fb.ForegroundAllowed != allowed+1 {
 			t.Errorf("the foreground was passed on %d times before the quit", fb.ForegroundAllowed-allowed)
 		}

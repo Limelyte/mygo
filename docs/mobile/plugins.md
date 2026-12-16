@@ -28,7 +28,7 @@ if it imports it, with its usage descriptions and permissions added to the app:
 | `imagepicker` | The system's picker of photos and videos, which needs no permission, and its camera screen |
 | `camera` | A live preview in native UI, photos, and the QR codes it sees: AVCaptureSession and CameraX, with ZXing on Android |
 | `videoplayer` | Video in native UI: AVPlayer and MediaPlayer |
-| `biometrics` | Face ID, Touch ID, fingerprints, the passcode |
+| `biometrics` | Face ID, Touch ID, fingerprints, the passcode (also Touch ID or the login password on macOS) |
 | `sensors` | The accelerometer, the gyroscope and the magnetometer |
 | `push` | APNs and Firebase tokens, messages and tapped notifications (iOS devices need the Push Notifications capability in the profile, Firebase on Android a project) |
 | `purchases` | In-app purchases and subscriptions: StoreKit 2 and Google Play Billing |
