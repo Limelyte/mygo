@@ -260,7 +260,26 @@ type AppOptions struct {
 	// the active one. The core shows the windows without the focus
 	// everywhere.
 	Background bool
+	// Toasts, when set, makes notifications on Windows toasts under its
+	// AppUserModelID. Only meaningful on Windows.
+	Toasts *ToastIdentity
 }
+
+// ToastIdentity is who Windows shows an app's toasts as.
+type ToastIdentity struct {
+	// AppID is the AppUserModelID: Windows keeps the user's notification
+	// settings under it.
+	AppID string
+	// DisplayName is the name the toasts show.
+	DisplayName string
+	// Icon is a PNG the toasts show as the app's icon, or nil.
+	Icon []byte
+}
+
+// ToastActivatedArg is the argument Windows starts the app with when a
+// click on one of its toasts finds it not running. The core removes it
+// from os.Args.
+const ToastActivatedArg = "--mygo-toast-activated"
 
 // AppHandler receives application level events from the backend.
 type AppHandler interface {

@@ -53,6 +53,7 @@ type Application struct {
 	version   string
 	policy    ActivationPolicy
 	dmabuf    DMABUFRenderer
+	toasts    *platform.ToastIdentity // SetWindowsToasts; nil for balloons
 	running   bool
 	ready     bool
 	readyCh   chan struct{}
@@ -151,6 +152,7 @@ func (a *Application) Run() error {
 		ActivationPolicy: string(a.ActivationPolicy()),
 		DMABUFRenderer:   string(a.dmabuf),
 		Background:       devBackground,
+		Toasts:           a.windowsToasts(),
 	}); err != nil {
 		return err
 	}

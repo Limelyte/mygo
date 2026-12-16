@@ -137,6 +137,9 @@ type Backend struct {
 
 	// surfaces are the windows of the content MyGo draws (surface.go).
 	surfaces map[uintptr]*surface
+
+	// toasts are the app's toasts, nil while it shows balloons (toast.go).
+	toasts *toastState
 }
 
 var (
@@ -183,6 +186,9 @@ func (b *Backend) Init(h platform.AppHandler, opts platform.AppOptions) error {
 	b.taskbarCreated = registerWindowMessage("TaskbarCreated")
 	b.taskbarButtonCreated = registerWindowMessage("TaskbarButtonCreated")
 	b.applyMenuTheme() // for the menus of trays too, before any window
+	if opts.Toasts != nil && toastSetUp != nil {
+		toastSetUp(b, opts.Toasts)
+	}
 	// Clipboard and drag/drop share startup-created OLE callback tables.
 	dropOnce.Do(initDropTarget)
 	return nil

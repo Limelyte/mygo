@@ -21,6 +21,8 @@ func linkNowPlaying() { win.LinkNowPlaying() }
 
 func linkNotificationImages() { win.LinkNotificationImages() }
 
+func linkWindowsToasts() { win.LinkToasts() }
+
 func linkMenuIcons() { win.LinkMenuIcons() }
 
 func linkContextMenus() { win.LinkContextMenus() }

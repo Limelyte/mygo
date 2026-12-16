@@ -500,7 +500,9 @@ func iconFromPNG(data []byte, size int) (uintptr, error) {
 
 // Notifications are notification area balloons, which Windows 10 and later
 // show as toasts. They need an icon: the first tray icon, else a temporary
-// one with the application's icon.
+// one with the application's icon. An app that names its AppUserModelID
+// shows real toasts instead, with buttons (toast.go), and a balloon only
+// when a toast cannot be shown.
 
 type notification struct{ tray *tray }
 
@@ -511,6 +513,13 @@ func (b *Backend) ShowNotification(n *platform.Notification, done func(error)) {
 }
 
 func (b *Backend) showNotification(n *platform.Notification) error {
+	if b.toasts != nil && toastShow != nil {
+		err := toastShow(b, n)
+		if err == nil || err == platform.ErrNotificationsDenied {
+			return err
+		}
+		// No toast: the balloon says it instead.
+	}
 	if old := b.notifications[n.ID]; old != nil {
 		// Shown again under its ID: the notification it replaces gives up
 		// its tray, and its balloon's icon, rather than leaving them.
@@ -591,12 +600,18 @@ func (b *Backend) reclaimNotifications() {
 }
 
 func (b *Backend) RemoveNotification(id string) {
+	if b.toasts != nil && toastRemove != nil {
+		toastRemove(b, id)
+	}
 	if n := b.notifications[id]; n != nil {
 		b.finishNotification(n.tray)
 	}
 }
 
 func (b *Backend) RemoveAllNotifications() {
+	if b.toasts != nil && toastRemoveAll != nil {
+		toastRemoveAll(b)
+	}
 	for _, n := range b.notifications {
 		b.finishNotification(n.tray)
 	}
