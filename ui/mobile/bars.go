@@ -164,6 +164,7 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, content func()) {
 	}
 	in := ui.NewSignal(false)
 	shown := ui.NewSignal(false)
+	d := newDrag(c, style.Horizontal)
 	stop := func() {} // cancels the timer set, as the drawer goes
 	ui.OnCleanup(func() { stop() })
 	// slide sends a drawer put in the window in once a frame has laid it
@@ -193,6 +194,7 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, content func()) {
 			slide.Start()
 		} else if shown.Peek() {
 			in.Set(false)
+			d.stop()
 			stop()
 			stop = c.After(closing, func() {
 				if !open.Peek() {
@@ -201,7 +203,6 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, content func()) {
 			})
 		}
 	})
-	d := newDrag(c, style.Horizontal)
 	ui.Show(shown, func() {
 		ui.Overlay(func() {
 			back := ui.Box().Style(style.Dynamic(func() style.Attr {

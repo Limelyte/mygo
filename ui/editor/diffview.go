@@ -46,6 +46,11 @@ type DiffState struct {
 	// compares lines with their line feeds, and marks a last line without
 	// one "No newline at end of file".
 	Editable bool
+	// IgnoreWhitespace ignores ASCII whitespace within lines when finding
+	// changes. It affects the viewer, Hunks and Stats.
+	// Use it as a review option: whitespace can change what code means.
+	// A partial patch shown with SetPatch uses the patch's own changes.
+	IgnoreWhitespace bool
 	// Inline highlights what changed within changed lines.
 	Inline DiffInline
 	// Indicators mark changed lines: with bars, + and -, or nothing.
@@ -199,8 +204,9 @@ type DiffState struct {
 	selAnchor int
 	// oldActive is set while the old side of a split view has the
 	// keyboard, and stays after it goes, until the new side has it.
-	oldActive bool
-	prepared  diffPrepared
+	oldActive  bool
+	prepared   diffPrepared
+	wrapBounds [2]diffWrapBounds
 	// blocksV counts the blocks prepare made, and built is the geometry
 	// the separators and buttons were built for, which a frame changing
 	// it builds again (diffGeom).
@@ -364,7 +370,7 @@ func (d *DiffState) ensure() {
 		d.partial = nil
 		d.prepared = diffPrepared{}
 	}
-	d.model.set(d.Old, d.New, !d.Editable)
+	d.model.set(d.Old, d.New, !d.Editable, d.IgnoreWhitespace && d.partial == nil)
 	d.model.update()
 	// The lines revealed move with edits of the old text, as Keep makes,
 	// and go with it.
@@ -1118,8 +1124,8 @@ func (d *DiffState) notifyChanges() {
 	if d.New != nil {
 		h = h*31 + d.New.Version()
 	}
-	h = h*31 + uint64(len(d.model.hunks))
-	for _, on := range [...]bool{d.model.comparing(), d.barOpen(), d.ExpandUnchanged, len(d.revealed) > 0} {
+	h = h*31 + d.model.version
+	for _, on := range [...]bool{d.IgnoreWhitespace && d.partial == nil, d.model.comparing(), d.barOpen(), d.ExpandUnchanged, len(d.revealed) > 0} {
 		h *= 2
 		if on {
 			h++
