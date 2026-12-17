@@ -223,10 +223,15 @@ func (s shell) OpenPath(path string) error {
 
 func (s shell) ShowItemInFolder(path string) { s.b.call(&wire.ShareFile{Path: path}, nil) }
 
-// Phones have no trash, no Quick Look of the app's own and no default
-// apps the app can ask for.
+// PreviewItem shows the file in the system's own viewer: Quick Look on
+// iOS, with its share button, and on Android the app that views its type.
+func (s shell) PreviewItem(path string) error {
+	s.b.call(&wire.PreviewFile{Path: path}, nil)
+	return nil
+}
+
+// Phones have no trash and no default apps the app can ask for.
 func (shell) TrashItemResult(string) (string, error) { return "", platform.ErrUnsupported }
-func (shell) PreviewItem(string) error               { return platform.ErrUnsupported }
 func (shell) DefaultApp(string) (platform.Application, error) {
 	return platform.Application{}, platform.ErrUnsupported
 }

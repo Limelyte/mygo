@@ -100,6 +100,7 @@ var calls = []msg{
 	{name: "OpenFiles", doc: "the system's picker of documents; FilesResult answers with copies the app may read",
 		args: []field{f("Req", "int"), f("Multiple", "bool"), f("Directories", "bool"), f("Extensions", "strings")}},
 	{name: "ShareFile", doc: "the share sheet of a file, as the place to save it", args: []field{f("Path", "string")}},
+	{name: "PreviewFile", doc: "the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android", args: []field{f("Path", "string")}},
 
 	{name: "ClipboardText", wait: true, reply: []field{f("Text", "string"), f("OK", "bool")}},
 	{name: "SetClipboardText", args: []field{f("Text", "string")}},

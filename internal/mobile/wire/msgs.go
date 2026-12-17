@@ -49,61 +49,62 @@ const (
 	CallMessageBox               = 43
 	CallOpenFiles                = 44
 	CallShareFile                = 45
-	CallClipboardText            = 46
-	CallSetClipboardText         = 47
-	CallOpenURL                  = 48
-	CallSecretGet                = 49
-	CallSecretSet                = 50
-	CallSecretDelete             = 51
-	CallNotify                   = 52
-	CallRemoveNotification       = 53
-	CallRemoveAllNotifications   = 54
-	CallKeepAwake                = 55
-	CallKeepRunning              = 56
-	CallNetworkStatus            = 57
-	CallWatchNetwork             = 58
-	CallBattery                  = 59
-	CallSetSystemBars            = 60
-	CallSetOrientations          = 61
-	CallShare                    = 62
-	CallSaveFile                 = 63
-	CallClipboardImage           = 64
-	CallSetClipboardImage        = 65
-	CallPopupMenu                = 66
-	CallSetBarItems              = 67
-	CallPluginCall               = 68
-	CallAudioOpen                = 69
-	CallAudioWrite               = 70
-	CallAudioClose               = 71
-	CallHaptic                   = 72
-	CallRequestFrame             = 73
-	CallSetTextInput             = 74
-	CallSetCursor                = 75
-	CallAccessibilityChanged     = 76
-	CallAnnounce                 = 77
-	CallShowMenu                 = 78
-	CallHideMenu                 = 79
-	CallSetBackAvailable         = 80
-	CallShowMagnifier            = 81
-	CallHideMagnifier            = 82
-	CallTextMetrics              = 83
-	CallMeasureText              = 84
-	CallTextAdvances             = 85
-	CallMeasureTextRun           = 86
-	CallDrawText                 = 87
-	CallRegisterFont             = 88
-	CallSetFrameRate             = 89
-	CallSetTabTitle              = 90
-	CallPresentSheet             = 91
-	CallDismissSheet             = 92
-	CallSetSheetDetent           = 93
-	CallSetTitleScroll           = 94
-	CallPictureInPicture         = 95
-	CallReleasePictureInPicture  = 96
-	CallTogglePictureInPicture   = 97
-	CallPictureInPictureRestored = 98
-	CallSetNotificationCategory  = 99
-	CallNotificationResponseDone = 100
+	CallPreviewFile              = 46
+	CallClipboardText            = 47
+	CallSetClipboardText         = 48
+	CallOpenURL                  = 49
+	CallSecretGet                = 50
+	CallSecretSet                = 51
+	CallSecretDelete             = 52
+	CallNotify                   = 53
+	CallRemoveNotification       = 54
+	CallRemoveAllNotifications   = 55
+	CallKeepAwake                = 56
+	CallKeepRunning              = 57
+	CallNetworkStatus            = 58
+	CallWatchNetwork             = 59
+	CallBattery                  = 60
+	CallSetSystemBars            = 61
+	CallSetOrientations          = 62
+	CallShare                    = 63
+	CallSaveFile                 = 64
+	CallClipboardImage           = 65
+	CallSetClipboardImage        = 66
+	CallPopupMenu                = 67
+	CallSetBarItems              = 68
+	CallPluginCall               = 69
+	CallAudioOpen                = 70
+	CallAudioWrite               = 71
+	CallAudioClose               = 72
+	CallHaptic                   = 73
+	CallRequestFrame             = 74
+	CallSetTextInput             = 75
+	CallSetCursor                = 76
+	CallAccessibilityChanged     = 77
+	CallAnnounce                 = 78
+	CallShowMenu                 = 79
+	CallHideMenu                 = 80
+	CallSetBackAvailable         = 81
+	CallShowMagnifier            = 82
+	CallHideMagnifier            = 83
+	CallTextMetrics              = 84
+	CallMeasureText              = 85
+	CallTextAdvances             = 86
+	CallMeasureTextRun           = 87
+	CallDrawText                 = 88
+	CallRegisterFont             = 89
+	CallSetFrameRate             = 90
+	CallSetTabTitle              = 91
+	CallPresentSheet             = 92
+	CallDismissSheet             = 93
+	CallSetSheetDetent           = 94
+	CallSetTitleScroll           = 95
+	CallPictureInPicture         = 96
+	CallReleasePictureInPicture  = 97
+	CallTogglePictureInPicture   = 98
+	CallPictureInPictureRestored = 99
+	CallSetNotificationCategory  = 100
+	CallNotificationResponseDone = 101
 )
 
 // Numbers of events.
@@ -973,6 +974,19 @@ func (m *ShareFile) Encode(w *Writer) {
 
 // Wait reports whether the caller waits for the host to run it.
 func (*ShareFile) Wait() bool { return false }
+
+// PreviewFile is the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android.
+type PreviewFile struct {
+	Path string
+}
+
+func (m *PreviewFile) Encode(w *Writer) {
+	w.Uvarint(CallPreviewFile)
+	w.String(m.Path)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*PreviewFile) Wait() bool { return false }
 
 type ClipboardText struct {
 }

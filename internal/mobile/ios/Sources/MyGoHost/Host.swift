@@ -4,6 +4,7 @@ import UIKit
 import WebKit
 import UserNotifications
 import UniformTypeIdentifiers
+import QuickLook
 import Security
 import Network
 
@@ -15,6 +16,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     var windows: [Int: HostWindow] = [:]
     /// The windows on screen, the one in front last.
     var pickers: [UIDocumentPickerViewController: Int] = [:]
+    var previewing: PreviewSource?
 
     /// The view controller to present over: the root, or what it presents.
     var presenter: UIViewController {
@@ -316,6 +318,14 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         let vc = UIActivityViewController(activityItems: [URL(fileURLWithPath: c.path)], applicationActivities: nil)
         vc.popoverPresentationController?.sourceView = root.view
         vc.popoverPresentationController?.sourceRect = CGRect(x: root.view.bounds.midX, y: root.view.bounds.midY, width: 0, height: 0)
+        present(vc)
+    }
+
+    func previewFile(_ c: PreviewFileCall) {
+        let vc = QLPreviewController()
+        let source = PreviewSource(URL(fileURLWithPath: c.path))
+        previewing = source // the controller holds its data source weakly
+        vc.dataSource = source
         present(vc)
     }
 
@@ -774,4 +784,12 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     func measureTextRun(_ c: MeasureTextRunCall) -> MeasureTextRunReply { MeasureTextRunReply() }
     func drawText(_ c: DrawTextCall) -> DrawTextReply { DrawTextReply() }
     func registerFont(_ c: RegisterFontCall) -> RegisterFontReply { RegisterFontReply() }
+}
+
+/// PreviewSource is Quick Look's list of one file.
+final class PreviewSource: NSObject, QLPreviewControllerDataSource {
+    let url: URL
+    init(_ url: URL) { self.url = url }
+    func numberOfPreviewItems(in _: QLPreviewController) -> Int { 1 }
+    func previewController(_: QLPreviewController, previewItemAt _: Int) -> QLPreviewItem { url as NSURL }
 }

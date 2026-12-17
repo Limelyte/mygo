@@ -774,6 +774,19 @@ object HostImpl : HostCalls {
         a.startActivity(Intent.createChooser(send, null))
     }
 
+    override fun previewFile(c: PreviewFileCall) {
+        val a = activity ?: return
+        val f = File(c.path)
+        val uri = FileProvider.getUriForFile(app, app.packageName + ".mygo.files", f)
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            a.startActivity(view)
+        } catch (e: android.content.ActivityNotFoundException) {
+            shareFile(ShareFileCall(c.path))
+        }
+    }
+
     // The system.
 
     private val clipboard get() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

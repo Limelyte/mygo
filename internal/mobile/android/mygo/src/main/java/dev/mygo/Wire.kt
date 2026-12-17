@@ -660,6 +660,14 @@ class ShareFileCall(
     }
 }
 
+class PreviewFileCall(
+    @JvmField var path: String = "",
+) {
+    constructor(r: WireReader) : this() {
+        path = r.string()
+    }
+}
+
 class ClipboardTextReply(
     @JvmField var text: String = "",
     @JvmField var ok: Boolean = false,
@@ -1527,6 +1535,8 @@ interface HostCalls {
     fun openFiles(c: OpenFilesCall)
     /** the share sheet of a file, as the place to save it */
     fun shareFile(c: ShareFileCall)
+    /** the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android */
+    fun previewFile(c: PreviewFileCall)
     fun clipboardText(): ClipboardTextReply
     fun setClipboardText(c: SetClipboardTextCall)
     /** opens a URL in the app the system has for it */
@@ -1675,61 +1685,62 @@ fun dispatchCall(h: HostCalls, buf: ByteArray): ByteArray? {
         43 -> h.messageBox(MessageBoxCall(r))
         44 -> h.openFiles(OpenFilesCall(r))
         45 -> h.shareFile(ShareFileCall(r))
-        46 -> { h.clipboardText().encode(w); return w.toByteArray() }
-        47 -> h.setClipboardText(SetClipboardTextCall(r))
-        48 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
-        49 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
-        50 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
-        51 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
-        52 -> h.notify(NotifyCall(r))
-        53 -> h.removeNotification(RemoveNotificationCall(r))
-        54 -> h.removeAllNotifications()
-        55 -> h.keepAwake(KeepAwakeCall(r))
-        56 -> h.keepRunning(KeepRunningCall(r))
-        57 -> { h.networkStatus().encode(w); return w.toByteArray() }
-        58 -> h.watchNetwork()
-        59 -> { h.battery().encode(w); return w.toByteArray() }
-        60 -> h.setSystemBars(SetSystemBarsCall(r))
-        61 -> h.setOrientations(SetOrientationsCall(r))
-        62 -> h.share(ShareCall(r))
-        63 -> h.saveFile(SaveFileCall(r))
-        64 -> { h.clipboardImage().encode(w); return w.toByteArray() }
-        65 -> h.setClipboardImage(SetClipboardImageCall(r))
-        66 -> h.popupMenu(PopupMenuCall(r))
-        67 -> h.setBarItems(SetBarItemsCall(r))
-        68 -> h.pluginCall(PluginCallCall(r))
-        69 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
-        70 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
-        71 -> { h.audioClose().encode(w); return w.toByteArray() }
-        72 -> h.haptic(HapticCall(r))
-        73 -> h.requestFrame(RequestFrameCall(r))
-        74 -> h.setTextInput(SetTextInputCall(r))
-        75 -> h.setCursor(SetCursorCall(r))
-        76 -> h.accessibilityChanged(AccessibilityChangedCall(r))
-        77 -> h.announce(AnnounceCall(r))
-        78 -> h.showMenu(ShowMenuCall(r))
-        79 -> h.hideMenu(HideMenuCall(r))
-        80 -> h.setBackAvailable(SetBackAvailableCall(r))
-        81 -> h.showMagnifier(ShowMagnifierCall(r))
-        82 -> h.hideMagnifier(HideMagnifierCall(r))
-        83 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
-        84 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
-        85 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
-        86 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
-        87 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
-        88 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
-        89 -> h.setFrameRate(SetFrameRateCall(r))
-        90 -> h.setTabTitle(SetTabTitleCall(r))
-        91 -> h.presentSheet(PresentSheetCall(r))
-        92 -> h.dismissSheet(DismissSheetCall(r))
-        93 -> h.setSheetDetent(SetSheetDetentCall(r))
-        94 -> h.setTitleScroll(SetTitleScrollCall(r))
-        95 -> h.pictureInPicture(PictureInPictureCall(r))
-        96 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
-        97 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
-        98 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
-        99 -> h.setNotificationCategory(SetNotificationCategoryCall(r))
-        100 -> h.notificationResponseDone(NotificationResponseDoneCall(r))
+        46 -> h.previewFile(PreviewFileCall(r))
+        47 -> { h.clipboardText().encode(w); return w.toByteArray() }
+        48 -> h.setClipboardText(SetClipboardTextCall(r))
+        49 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
+        50 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
+        51 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
+        52 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
+        53 -> h.notify(NotifyCall(r))
+        54 -> h.removeNotification(RemoveNotificationCall(r))
+        55 -> h.removeAllNotifications()
+        56 -> h.keepAwake(KeepAwakeCall(r))
+        57 -> h.keepRunning(KeepRunningCall(r))
+        58 -> { h.networkStatus().encode(w); return w.toByteArray() }
+        59 -> h.watchNetwork()
+        60 -> { h.battery().encode(w); return w.toByteArray() }
+        61 -> h.setSystemBars(SetSystemBarsCall(r))
+        62 -> h.setOrientations(SetOrientationsCall(r))
+        63 -> h.share(ShareCall(r))
+        64 -> h.saveFile(SaveFileCall(r))
+        65 -> { h.clipboardImage().encode(w); return w.toByteArray() }
+        66 -> h.setClipboardImage(SetClipboardImageCall(r))
+        67 -> h.popupMenu(PopupMenuCall(r))
+        68 -> h.setBarItems(SetBarItemsCall(r))
+        69 -> h.pluginCall(PluginCallCall(r))
+        70 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
+        71 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
+        72 -> { h.audioClose().encode(w); return w.toByteArray() }
+        73 -> h.haptic(HapticCall(r))
+        74 -> h.requestFrame(RequestFrameCall(r))
+        75 -> h.setTextInput(SetTextInputCall(r))
+        76 -> h.setCursor(SetCursorCall(r))
+        77 -> h.accessibilityChanged(AccessibilityChangedCall(r))
+        78 -> h.announce(AnnounceCall(r))
+        79 -> h.showMenu(ShowMenuCall(r))
+        80 -> h.hideMenu(HideMenuCall(r))
+        81 -> h.setBackAvailable(SetBackAvailableCall(r))
+        82 -> h.showMagnifier(ShowMagnifierCall(r))
+        83 -> h.hideMagnifier(HideMagnifierCall(r))
+        84 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
+        85 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
+        86 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
+        87 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
+        88 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
+        89 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
+        90 -> h.setFrameRate(SetFrameRateCall(r))
+        91 -> h.setTabTitle(SetTabTitleCall(r))
+        92 -> h.presentSheet(PresentSheetCall(r))
+        93 -> h.dismissSheet(DismissSheetCall(r))
+        94 -> h.setSheetDetent(SetSheetDetentCall(r))
+        95 -> h.setTitleScroll(SetTitleScrollCall(r))
+        96 -> h.pictureInPicture(PictureInPictureCall(r))
+        97 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
+        98 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
+        99 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
+        100 -> h.setNotificationCategory(SetNotificationCategoryCall(r))
+        101 -> h.notificationResponseDone(NotificationResponseDoneCall(r))
     }
     return null
 }
