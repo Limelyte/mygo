@@ -132,8 +132,11 @@ type virtual[T any, K comparable] struct {
 	// leaving are the rows whose items went, going to their Exit where
 	// they showed (leaves).
 	leaving []leavingRow
-	// rowStyle is the base style of a row's node, and role its role.
+	// rowStyle is the base style of a row's node, and role its role;
+	// chosen are a list's or a grid's rows' or cells' styles, chosen or
+	// not (bindChosen). The window keeps them (eachStyleID).
 	rowStyle uint32
+	chosen   chosenStyles
 	role     AccessRole
 
 	// fixed is every row's height, 0 for rows measured; hs holds the
@@ -416,6 +419,7 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 			v.lagFrom = 0
 		}
 		v.frameAt = time.Time{}
+		v.e.flashBars(v.id)
 		v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 		return true
 	}
@@ -460,6 +464,7 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 		v.keyed = false
 	}
 	v.userMoved = true
+	v.e.flashBars(v.id)
 	v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 	return true
 }
@@ -2391,6 +2396,15 @@ func (v *virtual[T, K]) pageKeys(k KeyEvent) bool {
 // chosenStyles are the styles of a row or cell: not chosen, chosen in a
 // collection without the focus, and chosen in one with it.
 type chosenStyles [3]uint32
+
+// eachStyleID passes keep the ids of the styles the view keeps for rows
+// it makes later, which no element may hold meanwhile.
+func (v *virtual[T, K]) eachStyleID(t *styleTable) {
+	t.keep(&v.rowStyle)
+	for i := range v.chosen {
+		t.keep(&v.chosen[i])
+	}
+}
 
 // bindChosen shows on node id whether the item of key k is chosen, in
 // the accent while the collection has the focus and in gray otherwise:

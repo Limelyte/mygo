@@ -100,16 +100,17 @@ var calls = []msg{
 	{name: "OpenFiles", doc: "the system's picker of documents; FilesResult answers with copies the app may read",
 		args: []field{f("Req", "int"), f("Multiple", "bool"), f("Directories", "bool"), f("Extensions", "strings")}},
 	{name: "ShareFile", doc: "the share sheet of a file, as the place to save it", args: []field{f("Path", "string")}},
-	{name: "PreviewFile", doc: "the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android", args: []field{f("Path", "string")}},
 
 	{name: "ClipboardText", wait: true, reply: []field{f("Text", "string"), f("OK", "bool")}},
 	{name: "SetClipboardText", args: []field{f("Text", "string")}},
 	{name: "OpenURL", doc: "opens a URL in the app the system has for it", wait: true, args: []field{f("URL", "string")}, reply: []field{f("OK", "bool")}},
 
-	{name: "SecretGet", wait: true, args: []field{f("Service", "string"), f("Account", "string")},
-		reply: []field{f("Value", "bytes"), f("Found", "bool"), f("Error", "string")}},
-	{name: "SecretSet", wait: true, args: []field{f("Service", "string"), f("Account", "string"), f("Value", "bytes")},
-		reply: []field{f("Error", "string")}},
+	{name: "SecretGet", doc: "the secret, or Pending when reading it asks the user (Prompt the reason): SecretResult answers Req then; Code: 1 canceled, 2 invalidated, 3 unsupported",
+		wait: true, args: []field{f("Service", "string"), f("Account", "string"), f("Req", "int"), f("Prompt", "string")},
+		reply: []field{f("Value", "bytes"), f("Found", "bool"), f("Error", "string"), f("Code", "int"), f("Pending", "bool")}},
+	{name: "SecretSet", doc: "Presence: 0 none, 1 the user (biometry or passcode), 2 biometry as enrolled; Code as SecretGet's; Pending when the host stores it off its UI thread: SecretResult answers Req then",
+		wait: true, args: []field{f("Service", "string"), f("Account", "string"), f("Value", "bytes"), f("ThisDeviceOnly", "bool"), f("Presence", "int"), f("Req", "int")},
+		reply: []field{f("Error", "string"), f("Code", "int"), f("Pending", "bool")}},
 	{name: "SecretDelete", wait: true, args: []field{f("Service", "string"), f("Account", "string")},
 		reply: []field{f("Error", "string")}},
 
@@ -205,6 +206,10 @@ var calls = []msg{
 	{name: "ReleasePictureInPicture", doc: "stops and forgets Player's picture in picture; Go waits for it before it releases Player, which an earlier PictureInPicture still in the queue takes", wait: true, args: []field{f("Player", "int")}},
 	{name: "TogglePictureInPicture", doc: "moves Player's video into or out of picture in picture", args: []field{f("Player", "int")}},
 	{name: "PictureInPictureRestored", doc: "the app shows Player's video again: the system may finish restoring it", args: []field{f("Player", "int")}},
+	{name: "SetAppBadge", doc: "the count on the app's icon (iOS) or launcher (Android); zero clears it. Not shown unless the person allows badges", args: []field{f("Count", "int")}},
+
+	// The Limelyte fork's calls, kept last so that upstream's keep their numbers.
+	{name: "PreviewFile", doc: "the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android", args: []field{f("Path", "string")}},
 	{name: "SetNotificationCategory", doc: "the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text",
 		args: []field{f("ID", "string"), f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionFlags", "strings"), f("ActionPlaceholders", "strings")}},
 	{name: "NotificationResponseDone", doc: "the app is done with NotificationResponse Req: the system may suspend it",
@@ -266,6 +271,8 @@ var events = []msg{
 	{name: "MessageBoxResult", args: []field{f("Req", "int"), f("Response", "int")}},
 	{name: "FilesResult", args: []field{f("Req", "int"), f("Paths", "strings"), f("Error", "string")}},
 	{name: "NotifyDone", args: []field{f("Req", "int"), f("Error", "string")}},
+	{name: "SecretResult", doc: "the answer to a SecretGet or SecretSet that was Pending, on any thread",
+		args: []field{f("Req", "int"), f("Value", "bytes"), f("Found", "bool"), f("Error", "string"), f("Code", "int")}},
 	{name: "NotificationClicked", args: []field{f("NotificationID", "string")}},
 
 	// Native UI.
@@ -315,6 +322,8 @@ var events = []msg{
 	{name: "PictureInPictureRestore", doc: "the user asked for Player's video back from picture in picture; the host completes it on PictureInPictureRestored", args: []field{f("Player", "int")}},
 	{name: "OpenShare", doc: "text or a link shared with the app on Android", args: []field{f("Text", "string"), f("URL", "string")}},
 	{name: "StackPopAttempt", doc: "the user tapped the back button of the screen with Key and PreventPop on iOS", args: []field{f("ID", "int"), f("Key", "string")}},
+
+	// The Limelyte fork's events, kept last.
 	{name: "NotificationResponse", doc: "the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers",
 		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Action", "string"), f("Text", "string"), f("Data", "string")}},
 }

@@ -186,6 +186,7 @@ func colorPicker(color *Signal[style.Color], opaque bool) Element {
 		sq.Step(1)
 		sq.Label(func() string { return f.texts().Saturation() })
 		sqID := sq.id
+		e.touchOf(sqID).drags = panX | panY
 		sq.OnPointer(func(ev PointerEvent) {
 			if ev.Kind == PointerCancel || ev.Button != 0 {
 				return
@@ -328,6 +329,7 @@ func channelSlider(c *Context, name string, top float64, get func() float64, set
 	e := c.e
 	el := c.add(kindBox).baseStyle(colorLooks().colorSliderStyle).Focusable().Role(RoleSlider).control().Label(name).Step(top / 100)
 	id := el.id
+	e.touchOf(id).drags = panX
 	const knob = 12
 	el.OnPointer(func(ev PointerEvent) {
 		if ev.Kind == PointerCancel || ev.Button != 0 {

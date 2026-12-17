@@ -49,62 +49,63 @@ const (
 	CallMessageBox               = 43
 	CallOpenFiles                = 44
 	CallShareFile                = 45
-	CallPreviewFile              = 46
-	CallClipboardText            = 47
-	CallSetClipboardText         = 48
-	CallOpenURL                  = 49
-	CallSecretGet                = 50
-	CallSecretSet                = 51
-	CallSecretDelete             = 52
-	CallNotify                   = 53
-	CallRemoveNotification       = 54
-	CallRemoveAllNotifications   = 55
-	CallKeepAwake                = 56
-	CallKeepRunning              = 57
-	CallNetworkStatus            = 58
-	CallWatchNetwork             = 59
-	CallBattery                  = 60
-	CallSetSystemBars            = 61
-	CallSetOrientations          = 62
-	CallShare                    = 63
-	CallSaveFile                 = 64
-	CallClipboardImage           = 65
-	CallSetClipboardImage        = 66
-	CallPopupMenu                = 67
-	CallSetBarItems              = 68
-	CallPluginCall               = 69
-	CallAudioOpen                = 70
-	CallAudioWrite               = 71
-	CallAudioClose               = 72
-	CallHaptic                   = 73
-	CallRequestFrame             = 74
-	CallSetTextInput             = 75
-	CallSetCursor                = 76
-	CallAccessibilityChanged     = 77
-	CallAnnounce                 = 78
-	CallShowMenu                 = 79
-	CallHideMenu                 = 80
-	CallSetBackAvailable         = 81
-	CallShowMagnifier            = 82
-	CallHideMagnifier            = 83
-	CallTextMetrics              = 84
-	CallMeasureText              = 85
-	CallTextAdvances             = 86
-	CallMeasureTextRun           = 87
-	CallDrawText                 = 88
-	CallRegisterFont             = 89
-	CallSetFrameRate             = 90
-	CallSetTabTitle              = 91
-	CallPresentSheet             = 92
-	CallDismissSheet             = 93
-	CallSetSheetDetent           = 94
-	CallSetTitleScroll           = 95
-	CallPictureInPicture         = 96
-	CallReleasePictureInPicture  = 97
-	CallTogglePictureInPicture   = 98
-	CallPictureInPictureRestored = 99
-	CallSetNotificationCategory  = 100
-	CallNotificationResponseDone = 101
+	CallClipboardText            = 46
+	CallSetClipboardText         = 47
+	CallOpenURL                  = 48
+	CallSecretGet                = 49
+	CallSecretSet                = 50
+	CallSecretDelete             = 51
+	CallNotify                   = 52
+	CallRemoveNotification       = 53
+	CallRemoveAllNotifications   = 54
+	CallKeepAwake                = 55
+	CallKeepRunning              = 56
+	CallNetworkStatus            = 57
+	CallWatchNetwork             = 58
+	CallBattery                  = 59
+	CallSetSystemBars            = 60
+	CallSetOrientations          = 61
+	CallShare                    = 62
+	CallSaveFile                 = 63
+	CallClipboardImage           = 64
+	CallSetClipboardImage        = 65
+	CallPopupMenu                = 66
+	CallSetBarItems              = 67
+	CallPluginCall               = 68
+	CallAudioOpen                = 69
+	CallAudioWrite               = 70
+	CallAudioClose               = 71
+	CallHaptic                   = 72
+	CallRequestFrame             = 73
+	CallSetTextInput             = 74
+	CallSetCursor                = 75
+	CallAccessibilityChanged     = 76
+	CallAnnounce                 = 77
+	CallShowMenu                 = 78
+	CallHideMenu                 = 79
+	CallSetBackAvailable         = 80
+	CallShowMagnifier            = 81
+	CallHideMagnifier            = 82
+	CallTextMetrics              = 83
+	CallMeasureText              = 84
+	CallTextAdvances             = 85
+	CallMeasureTextRun           = 86
+	CallDrawText                 = 87
+	CallRegisterFont             = 88
+	CallSetFrameRate             = 89
+	CallSetTabTitle              = 90
+	CallPresentSheet             = 91
+	CallDismissSheet             = 92
+	CallSetSheetDetent           = 93
+	CallSetTitleScroll           = 94
+	CallPictureInPicture         = 95
+	CallReleasePictureInPicture  = 96
+	CallTogglePictureInPicture   = 97
+	CallPictureInPictureRestored = 98
+	CallSetAppBadge              = 99
+	CallPreviewFile              = 100
+	CallSetNotificationCategory  = 101
+	CallNotificationResponseDone = 102
 )
 
 // Numbers of events.
@@ -151,34 +152,35 @@ const (
 	EventMessageBoxResult        = 40
 	EventFilesResult             = 41
 	EventNotifyDone              = 42
-	EventNotificationClicked     = 43
-	EventFrame                   = 44
-	EventSurfaceChanged          = 45
-	EventSurfaceDestroyed        = 46
-	EventTouch                   = 47
-	EventScroll                  = 48
-	EventKey                     = 49
-	EventTextReplace             = 50
-	EventTextMark                = 51
-	EventTextUnmark              = 52
-	EventTextDelete              = 53
-	EventTextSelect              = 54
-	EventTextCommand             = 55
-	EventTextState               = 56
-	EventTextRange               = 57
-	EventTextBounds              = 58
-	EventTextIndexAt             = 59
-	EventTextInputEnded          = 60
-	EventAccessibilityTree       = 61
-	EventAccessibilityAction     = 62
-	EventSheetDismissed          = 63
-	EventSheetDetent             = 64
-	EventScrollsAt               = 65
-	EventPictureInPictureChanged = 66
-	EventPictureInPictureRestore = 67
-	EventOpenShare               = 68
-	EventStackPopAttempt         = 69
-	EventNotificationResponse    = 70
+	EventSecretResult            = 43
+	EventNotificationClicked     = 44
+	EventFrame                   = 45
+	EventSurfaceChanged          = 46
+	EventSurfaceDestroyed        = 47
+	EventTouch                   = 48
+	EventScroll                  = 49
+	EventKey                     = 50
+	EventTextReplace             = 51
+	EventTextMark                = 52
+	EventTextUnmark              = 53
+	EventTextDelete              = 54
+	EventTextSelect              = 55
+	EventTextCommand             = 56
+	EventTextState               = 57
+	EventTextRange               = 58
+	EventTextBounds              = 59
+	EventTextIndexAt             = 60
+	EventTextInputEnded          = 61
+	EventAccessibilityTree       = 62
+	EventAccessibilityAction     = 63
+	EventSheetDismissed          = 64
+	EventSheetDetent             = 65
+	EventScrollsAt               = 66
+	EventPictureInPictureChanged = 67
+	EventPictureInPictureRestore = 68
+	EventOpenShare               = 69
+	EventStackPopAttempt         = 70
+	EventNotificationResponse    = 71
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -975,19 +977,6 @@ func (m *ShareFile) Encode(w *Writer) {
 // Wait reports whether the caller waits for the host to run it.
 func (*ShareFile) Wait() bool { return false }
 
-// PreviewFile is the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android.
-type PreviewFile struct {
-	Path string
-}
-
-func (m *PreviewFile) Encode(w *Writer) {
-	w.Uvarint(CallPreviewFile)
-	w.String(m.Path)
-}
-
-// Wait reports whether the caller waits for the host to run it.
-func (*PreviewFile) Wait() bool { return false }
-
 type ClipboardText struct {
 }
 
@@ -1041,36 +1030,49 @@ func (m *OpenURLReply) Decode(r *Reader) {
 	m.OK = r.Bool()
 }
 
+// SecretGet is the secret, or Pending when reading it asks the user (Prompt the reason): SecretResult answers Req then; Code: 1 canceled, 2 invalidated, 3 unsupported.
 type SecretGet struct {
 	Service string
 	Account string
+	Req     int
+	Prompt  string
 }
 
 func (m *SecretGet) Encode(w *Writer) {
 	w.Uvarint(CallSecretGet)
 	w.String(m.Service)
 	w.String(m.Account)
+	w.Int(m.Req)
+	w.String(m.Prompt)
 }
 
 // Wait reports whether the caller waits for the host to run it.
 func (*SecretGet) Wait() bool { return true }
 
 type SecretGetReply struct {
-	Value []byte
-	Found bool
-	Error string
+	Value   []byte
+	Found   bool
+	Error   string
+	Code    int
+	Pending bool
 }
 
 func (m *SecretGetReply) Decode(r *Reader) {
 	m.Value = r.Bytes()
 	m.Found = r.Bool()
 	m.Error = r.String()
+	m.Code = r.Int()
+	m.Pending = r.Bool()
 }
 
+// SecretSet is Presence: 0 none, 1 the user (biometry or passcode), 2 biometry as enrolled; Code as SecretGet's; Pending when the host stores it off its UI thread: SecretResult answers Req then.
 type SecretSet struct {
-	Service string
-	Account string
-	Value   []byte
+	Service        string
+	Account        string
+	Value          []byte
+	ThisDeviceOnly bool
+	Presence       int
+	Req            int
 }
 
 func (m *SecretSet) Encode(w *Writer) {
@@ -1078,17 +1080,24 @@ func (m *SecretSet) Encode(w *Writer) {
 	w.String(m.Service)
 	w.String(m.Account)
 	w.Bytes(m.Value)
+	w.Bool(m.ThisDeviceOnly)
+	w.Int(m.Presence)
+	w.Int(m.Req)
 }
 
 // Wait reports whether the caller waits for the host to run it.
 func (*SecretSet) Wait() bool { return true }
 
 type SecretSetReply struct {
-	Error string
+	Error   string
+	Code    int
+	Pending bool
 }
 
 func (m *SecretSetReply) Decode(r *Reader) {
 	m.Error = r.String()
+	m.Code = r.Int()
+	m.Pending = r.Bool()
 }
 
 type SecretDelete struct {
@@ -2059,6 +2068,32 @@ func (m *PictureInPictureRestored) Encode(w *Writer) {
 // Wait reports whether the caller waits for the host to run it.
 func (*PictureInPictureRestored) Wait() bool { return false }
 
+// SetAppBadge is the count on the app's icon (iOS) or launcher (Android); zero clears it. Not shown unless the person allows badges.
+type SetAppBadge struct {
+	Count int
+}
+
+func (m *SetAppBadge) Encode(w *Writer) {
+	w.Uvarint(CallSetAppBadge)
+	w.Int(m.Count)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*SetAppBadge) Wait() bool { return false }
+
+// PreviewFile is the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android.
+type PreviewFile struct {
+	Path string
+}
+
+func (m *PreviewFile) Encode(w *Writer) {
+	w.Uvarint(CallPreviewFile)
+	w.String(m.Path)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*PreviewFile) Wait() bool { return false }
+
 // SetNotificationCategory is the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text.
 type SetNotificationCategory struct {
 	ID                 string
@@ -2599,6 +2634,23 @@ type NotifyDoneEvent struct {
 func (m *NotifyDoneEvent) Decode(r *Reader) {
 	m.Req = r.Int()
 	m.Error = r.String()
+}
+
+// SecretResultEvent is the answer to a SecretGet or SecretSet that was Pending, on any thread.
+type SecretResultEvent struct {
+	Req   int
+	Value []byte
+	Found bool
+	Error string
+	Code  int
+}
+
+func (m *SecretResultEvent) Decode(r *Reader) {
+	m.Req = r.Int()
+	m.Value = r.Bytes()
+	m.Found = r.Bool()
+	m.Error = r.String()
+	m.Code = r.Int()
 }
 
 type NotificationClickedEvent struct {
