@@ -52,7 +52,7 @@ func TestListRowExit(t *testing.T) {
 			// It paints: its text shows, fading, where it was.
 			img, ink := tt.Image(), 0
 			for y := 80; y < 80+int(r.H)-2; y++ {
-				for x := 0; x < 100; x++ {
+				for x := range 100 {
 					if c := img.RGBAAt(x, y); c.R < 200 {
 						ink++
 					}

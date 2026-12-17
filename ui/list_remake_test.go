@@ -29,7 +29,7 @@ func TestListRowRemadeShowsAtOnce(t *testing.T) {
 	ink := func(y int) int {
 		img, n := tt.Image(), 0
 		for yy := y; yy < y+38; yy++ {
-			for x := 0; x < 100; x++ {
+			for x := range 100 {
 				if c := img.RGBAAt(x, yy); c.R < 200 {
 					n++
 				}
