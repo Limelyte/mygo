@@ -59,4 +59,12 @@ func TestSheetRises(t *testing.T) {
 	if r, _ := tt.Find("content"); r.Y < 395 || r.Y > 440 {
 		t.Errorf("opened again, it rests at %v", r.Y)
 	}
+	// Closed all the way, and opened again: it rises from below again.
+	open.Set(false)
+	advance(tt, time.Second)
+	open.Set(true)
+	tt.Frame()
+	if r, _ := tt.Find("content"); r.Y < 780 {
+		t.Errorf("opened after it closed, its first frame shows it at %v, not below the window", r.Y)
+	}
 }

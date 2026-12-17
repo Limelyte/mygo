@@ -32,4 +32,12 @@ func TestDrawerSlidesIn(t *testing.T) {
 	if !(first.X < mid.X && mid.X < rest.X) || rest.X != 0 {
 		t.Errorf("the drawer goes %v, %v, %v: it does not slide in to 0", first.X, mid.X, rest.X)
 	}
+	// Closed all the way, and opened again: it slides in again.
+	open.Set(false)
+	advance(tt, time.Second)
+	open.Set(true)
+	tt.Frame()
+	if again, _ := tt.Find("content"); again.X > -250 {
+		t.Errorf("opened after it closed, its first frame shows it at %v, not off its side", again.X)
+	}
 }
