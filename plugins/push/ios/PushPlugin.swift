@@ -5,12 +5,14 @@ import UserNotifications
 /// (finish), or after 25 seconds: iOS gives some 30 and suspends the app
 /// once told, so the app keeps running for the work the push asks for.
 /// Main thread only.
-private var pushFinishers: [(UIBackgroundFetchResult) -> Void] = []
+/// Each push has its own 25 seconds, so a later one is not cut short.
+private var pushFinishers: [Int: (UIBackgroundFetchResult) -> Void] = [:]
+private var nextPush = 0
 
 private func finishPushes() {
     let all = pushFinishers
-    pushFinishers = []
-    for f in all { f(.newData) }
+    pushFinishers = [:]
+    for f in all.values { f(.newData) }
 }
 
 final class PushPlugin: MyGoPlugin {
@@ -100,8 +102,12 @@ final class PushPlugin: MyGoPlugin {
 extension AppDelegate {
     func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any],
                      fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
-        pushFinishers.append(done)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finishPushes() }
+        let id = nextPush
+        nextPush += 1
+        pushFinishers[id] = done
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+            pushFinishers.removeValue(forKey: id)?(.newData)
+        }
         PluginHost.applicationEvent(.pushMessage(info))
     }
 }

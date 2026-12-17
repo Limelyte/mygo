@@ -94,6 +94,7 @@ func TestOnShortcutLeavesTypingToField(t *testing.T) {
 		t.Errorf("J on a button: ran %d", panel)
 	}
 }
+
 // A window's single-key shortcut leaves a key that types to a focused
 // text input: typing "greg" in a search field types it, R not replying.
 // Away from the field, and with Cmd, the shortcuts still run.

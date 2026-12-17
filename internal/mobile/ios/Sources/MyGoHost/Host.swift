@@ -325,7 +325,9 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         let vc = QLPreviewController()
         let source = PreviewSource(URL(fileURLWithPath: c.path))
         previewing = source // the controller holds its data source weakly
+        source.closed = { [weak self] in self?.previewing = nil }
         vc.dataSource = source
+        vc.delegate = source
         present(vc)
     }
 
@@ -787,9 +789,11 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 }
 
 /// PreviewSource is Quick Look's list of one file.
-final class PreviewSource: NSObject, QLPreviewControllerDataSource {
+final class PreviewSource: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
     let url: URL
+    var closed: (() -> Void)?
     init(_ url: URL) { self.url = url }
     func numberOfPreviewItems(in _: QLPreviewController) -> Int { 1 }
     func previewController(_: QLPreviewController, previewItemAt _: Int) -> QLPreviewItem { url as NSURL }
+    func previewControllerDidDismiss(_: QLPreviewController) { closed?() }
 }

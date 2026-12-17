@@ -27,7 +27,7 @@ type WindowsToasts struct {
 // have no buttons. Call it before Run; it does nothing on other systems.
 //
 // A click on a toast or on one of its buttons reaches OnNotificationClick,
-// OnNotificationAction and OnNotificationReply, also from the notification
+// OnNotificationAction and OnNotificationResponse, also from the notification
 // center after the app quit: Windows then starts the app and hands it the
 // click once it runs, so register those listeners before Run. To let it,
 // the app registers t.AppID for the current user as it starts, under
