@@ -295,3 +295,58 @@ func TestBudget(t *testing.T) {
 		t.Errorf("%d draws, %d steps", g.draws, g.steps)
 	}
 }
+
+// thumbs records the fingers each step sees.
+type thumbs struct{ seen [][]Finger }
+
+func (g *thumbs) Update(in *Input) {
+	g.seen = append(g.seen, append([]Finger(nil), in.Fingers()...))
+}
+
+func (g *thumbs) Draw(*ui.Painter, ui.Rect, float64) {}
+
+func TestFingers(t *testing.T) {
+	g := &thumbs{}
+	now := time.Unix(1000, 0)
+	tt := gameTester(t, g, &now)
+	step := func() []Finger {
+		now = now.Add(17 * time.Millisecond)
+		tt.Frame()
+		return g.seen[len(g.seen)-1]
+	}
+	// One thumb lands on the left, another on the right.
+	tt.Touch(1, ui.TouchBegan, ui.Point{X: 20, Y: 50})
+	tt.Touch(2, ui.TouchBegan, ui.Point{X: 180, Y: 60})
+	f := step()
+	if len(f) != 2 || !f[0].Pressed || !f[1].Pressed || f[0].ID != 1 || f[1].X != 180 || f[1].StartY != 60 {
+		t.Fatalf("two thumbs landed: %+v", f)
+	}
+	// The left one moves; it is no longer just pressed.
+	tt.Touch(1, ui.TouchMoved, ui.Point{X: 40, Y: 45})
+	f = step()
+	if len(f) != 2 || f[0].Pressed || f[0].X != 40 || f[0].StartX != 20 {
+		t.Fatalf("after a move: %+v", f)
+	}
+	// The right one lifts: released for one step, then gone.
+	tt.Touch(2, ui.TouchEnded, ui.Point{X: 180, Y: 60})
+	f = step()
+	if len(f) != 2 || !f[1].Released || f[0].Released {
+		t.Fatalf("lifted: %+v", f)
+	}
+	f = step()
+	if len(f) != 1 || f[0].ID != 1 {
+		t.Fatalf("after the lift: %+v", f)
+	}
+	// A tap between two steps is both pressed and released.
+	tt.Touch(3, ui.TouchBegan, ui.Point{X: 150, Y: 30})
+	tt.Touch(3, ui.TouchEnded, ui.Point{X: 150, Y: 30})
+	f = step()
+	if len(f) != 2 || !f[1].Pressed || !f[1].Released {
+		t.Fatalf("a tap: %+v", f)
+	}
+	tt.Touch(1, ui.TouchCanceled, ui.Point{X: 40, Y: 45})
+	step()
+	if f = step(); len(f) != 0 {
+		t.Fatalf("all gone: %+v", f)
+	}
+}

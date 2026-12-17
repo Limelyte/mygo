@@ -301,6 +301,17 @@ type TouchSurface interface {
 	SetBackAvailable(on bool)
 }
 
+// FingerGesturesSurface is a Surface of a touch screen that can leave its
+// fingers as they are, for a game's two thumbs.
+type FingerGesturesSurface interface {
+	// SetFingerGestures turns its own gestures of several fingers on (as
+	// it starts) or off. Off, a second finger neither pinches (PointerZoom)
+	// nor ends the first's press: every finger comes as itself
+	// (TouchDown, TouchMove, TouchUp, TouchCancel), and the first down while
+	// no other is the pointer too.
+	SetFingerGestures(on bool)
+}
+
 // PictureInPictureSurface shows system players in picture in picture.
 type PictureInPictureSurface interface {
 	// SetPictureInPicture readies player, whose video shows at frame,
