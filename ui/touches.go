@@ -68,6 +68,21 @@ func (el Element) OnTouch(fn func(Touch)) Element {
 	return el
 }
 
+// SetMultiTouch has the window's touchscreen leave its fingers as they
+// are, as a game's two thumbs want, one on a stick and one on a button:
+// on, a second finger neither pinches (OnPinch hears nothing) nor ends the
+// first's press, and each finger comes to OnTouch as itself; the first
+// down while no other is the pointer as well. Off, as a window starts,
+// two fingers pinch again. Phones have these gestures; elsewhere it does
+// nothing.
+func (c *Context) SetMultiTouch(on bool) {
+	if h, ok := c.e.host.(*windowHost); ok && h.conn != nil {
+		if s, ok := h.conn.Surface.(platform.FingerGesturesSurface); ok {
+			s.SetFingerGestures(!on)
+		}
+	}
+}
+
 // touches are the fingers on a window's elements that hear them.
 type touches struct {
 	e        *engine

@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/egoist/mygo/internal/mobile/wire"
 	"github.com/egoist/mygo/internal/platform"
@@ -39,6 +40,9 @@ type surface struct {
 	touching  bool
 	fingers   map[int][2]float64
 	pinchDist float64
+	// noGestures leaves the fingers as they are (SetFingerGestures(false)):
+	// a second one neither pinches nor ends the first's press.
+	noGestures atomic.Bool
 	// pinchAngle is the line between two fingers, once pinchTurning.
 	pinchAngle   float64
 	pinchTurning bool
@@ -425,6 +429,15 @@ func (s *surface) touch(e *wire.TouchEvent) {
 		s.mouse(e)
 		return
 	}
+	// Every finger comes as itself too, for the views that follow each
+	// (ui.Element.OnTouch), as in browsers.
+	kind := map[string]platform.SurfaceEventKind{"down": platform.TouchDown, "move": platform.TouchMove,
+		"up": platform.TouchUp, "cancel": platform.TouchCancel}[e.Phase]
+	s.send(platform.SurfaceEvent{Kind: kind, ID: uint64(e.Pointer), X: e.X, Y: e.Y, Pressure: e.Pressure, Time: e.Time * 1000})
+	if s.noGestures.Load() {
+		s.touchPlain(e)
+		return
+	}
 	switch e.Phase {
 	case "down":
 		s.fingers[e.Pointer] = [2]float64{e.X, e.Y}
@@ -490,6 +503,46 @@ func (s *surface) touch(e *wire.TouchEvent) {
 		s.send(platform.SurfaceEvent{Kind: platform.PointerUp, X: e.X, Y: e.Y, Clicks: s.taps, Touch: true, Pointer: platform.PointerTouch, TouchTime: e.Time, Time: e.Time * 1000})
 		s.send(platform.SurfaceEvent{Kind: platform.PointerLeave, Touch: true})
 		s.lastTapX, s.lastTapY, s.lastTapTime = e.X, e.Y, e.Time
+	}
+}
+
+// SetFingerGestures turns the pinch of two fingers, and a second finger
+// ending the first's press, on or off (platform.FingerGesturesSurface).
+func (s *surface) SetFingerGestures(on bool) { s.noGestures.Store(!on) }
+
+// touchPlain is touch with no gestures of several fingers: the first
+// finger down while none is the pointer, and the others are only
+// themselves.
+func (s *surface) touchPlain(e *wire.TouchEvent) {
+	switch e.Phase {
+	case "down":
+		s.fingers[e.Pointer] = [2]float64{e.X, e.Y}
+		if s.touching {
+			return
+		}
+		s.primary, s.touching, s.taps = e.Pointer, true, 1
+		s.send(platform.SurfaceEvent{Kind: platform.PointerMove, X: e.X, Y: e.Y, Touch: true, Pointer: platform.PointerTouch, Time: e.Time * 1000})
+		s.send(platform.SurfaceEvent{Kind: platform.PointerDown, X: e.X, Y: e.Y, Clicks: 1, Touch: true, Pointer: platform.PointerTouch, TouchTime: e.Time, Time: e.Time * 1000})
+	case "move":
+		if _, ok := s.fingers[e.Pointer]; ok {
+			s.fingers[e.Pointer] = [2]float64{e.X, e.Y}
+		}
+		if s.touching && e.Pointer == s.primary {
+			s.send(platform.SurfaceEvent{Kind: platform.PointerMove, X: e.X, Y: e.Y, Touch: true, Pointer: platform.PointerTouch, TouchTime: e.Time, Time: e.Time * 1000})
+		}
+	case "up", "cancel":
+		delete(s.fingers, e.Pointer)
+		s.pinchDist = 0
+		if !s.touching || e.Pointer != s.primary {
+			return
+		}
+		s.touching = false
+		if e.Phase == "cancel" {
+			s.cancel()
+			return
+		}
+		s.send(platform.SurfaceEvent{Kind: platform.PointerUp, X: e.X, Y: e.Y, Clicks: 1, Touch: true, Pointer: platform.PointerTouch, TouchTime: e.Time, Time: e.Time * 1000})
+		s.send(platform.SurfaceEvent{Kind: platform.PointerLeave, Touch: true})
 	}
 }
 

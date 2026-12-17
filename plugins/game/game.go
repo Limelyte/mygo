@@ -62,7 +62,26 @@ type Input struct {
 	wheelX, wheelY               float32
 	w, h                         float32
 	focused                      bool
+	fingers                      []Finger
 }
+
+// Finger is a finger on a touchscreen on the view, as a step sees it.
+type Finger struct {
+	// ID tells it apart from the other fingers while it touches.
+	ID uint64
+	// X and Y are where it is, and StartX and StartY where it landed,
+	// from the view's top left corner.
+	X, Y, StartX, StartY float32
+	// Pressed is a finger that landed since the step before, and Released
+	// one that lifted, or that the system took; the step after, it is gone.
+	Pressed, Released bool
+}
+
+// Fingers returns the fingers on the view, each by itself, for a stick
+// under one thumb and buttons under the other. On a phone two fingers
+// pinch, and the second ends the first's press, until the window has
+// ui.Context.SetMultiTouch(true).
+func (in *Input) Fingers() []Finger { return in.fingers }
 
 func newInput() *Input {
 	return &Input{down: map[ui.Key]bool{}, pressed: map[ui.Key]bool{}, released: map[ui.Key]bool{}}
@@ -111,6 +130,32 @@ func (in *Input) step() {
 	clear(in.released)
 	in.bPressed, in.bReleased = [3]bool{}, [3]bool{}
 	in.wheelX, in.wheelY = 0, 0
+	kept := in.fingers[:0]
+	for _, f := range in.fingers {
+		if !f.Released {
+			f.Pressed = false
+			kept = append(kept, f)
+		}
+	}
+	in.fingers = kept
+}
+
+// touch notes a finger landing, moving and lifting.
+func (l *loop) touch(t ui.Touch) {
+	in := l.in
+	for i := range in.fingers {
+		f := &in.fingers[i]
+		if f.ID == t.ID && !f.Released {
+			f.X, f.Y = t.X, t.Y
+			if t.Phase == ui.TouchEnded || t.Phase == ui.TouchCanceled {
+				f.Released = true
+			}
+			return
+		}
+	}
+	if t.Phase == ui.TouchBegan {
+		in.fingers = append(in.fingers, Finger{ID: t.ID, X: t.X, Y: t.Y, StartX: t.StartX, StartY: t.StartY, Pressed: true})
+	}
 }
 
 // releaseAll lets go of everything held, as when the window loses the
@@ -230,6 +275,7 @@ func View(g Game) ui.Element {
 		}
 	})
 	e.OnPointer(l.pointer)
+	e.OnTouch(l.touch)
 	e.OnPointerMove(func(x, y float32) { l.pointer(ui.PointerEvent{Kind: ui.PointerMove, X: x, Y: y}) })
 	e.OnHover(func(in bool) {
 		if !in {
