@@ -431,9 +431,9 @@ func (s *surface) touch(e *wire.TouchEvent) {
 	}
 	// Every finger comes as itself too, for the views that follow each
 	// (ui.Element.OnTouch), as in browsers.
-	kind := map[string]platform.SurfaceEventKind{"down": platform.TouchDown, "move": platform.TouchMove,
-		"up": platform.TouchUp, "cancel": platform.TouchCancel}[e.Phase]
-	s.send(platform.SurfaceEvent{Kind: kind, ID: uint64(e.Pointer), X: e.X, Y: e.Y, Pressure: e.Pressure, Time: e.Time * 1000})
+	if kind, ok := touchKind(e.Phase); ok {
+		s.send(platform.SurfaceEvent{Kind: kind, ID: uint64(e.Pointer), X: e.X, Y: e.Y, Pressure: e.Pressure, Time: e.Time * 1000})
+	}
 	if s.noGestures.Load() {
 		s.touchPlain(e)
 		return
@@ -504,6 +504,21 @@ func (s *surface) touch(e *wire.TouchEvent) {
 		s.send(platform.SurfaceEvent{Kind: platform.PointerLeave, Touch: true})
 		s.lastTapX, s.lastTapY, s.lastTapTime = e.X, e.Y, e.Time
 	}
+}
+
+// touchKind is the event of a finger in a phase of the host's.
+func touchKind(phase string) (platform.SurfaceEventKind, bool) {
+	switch phase {
+	case "down":
+		return platform.TouchDown, true
+	case "move":
+		return platform.TouchMove, true
+	case "up":
+		return platform.TouchUp, true
+	case "cancel":
+		return platform.TouchCancel, true
+	}
+	return 0, false
 }
 
 // SetFingerGestures turns the pinch of two fingers, and a second finger
