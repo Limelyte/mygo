@@ -108,6 +108,8 @@ func (rs *revealState) step(now time.Time, src string, streaming bool, r *Reveal
 	if rs.last.IsZero() || dt > 100*time.Millisecond {
 		dt = 16 * time.Millisecond
 	}
+	// A frame timed before the last one: no time has passed.
+	dt = max(dt, 0)
 	rs.last = now
 	catchUp := r.CatchUp
 	if catchUp <= 0 {
