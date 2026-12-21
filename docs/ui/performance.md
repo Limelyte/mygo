@@ -192,8 +192,12 @@ go ui.WarmText([]ui.TextWarmup{
 }, scale, nil)
 ```
 
-`scale` is the display's pixels per DIP; warm each scale the window may
-show at. The glyphs wait beside the atlases until a frame draws them,
+`Pairs` are sets of characters the documents put side by side, as the
+capitals and digits of names and numbers: short ASCII lines are put
+together from their characters and pairs, each pair shaped once, so
+shaping every pair of a set ahead (n² for n characters) leaves the
+window's names and numbers nothing to shape. `scale` is the display's
+pixels per DIP; warm each scale the window may show at. The glyphs wait beside the atlases until a frame draws them,
 which copies them in, so warming never touches what a frame draws, and
 the frame after the warm-up makes room for them at once rather than
 filling its atlas and drawing again. What no frame draws for a few

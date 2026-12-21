@@ -16,6 +16,12 @@ type Warming struct {
 	// shows them shape alike then, from what their font learned of them.
 	// Their glyphs are readied.
 	Texts []string
+	// Pairs are sets of characters text in the style puts side by side,
+	// as the letters and digits of names and numbers: every pair of
+	// characters of a set is shaped, so that short ASCII text of them,
+	// which the text stack puts together from its characters and pairs,
+	// needs no shaping of its own. A set of n characters shapes n² pairs.
+	Pairs []string
 }
 
 // maxReadyBytes is how many bytes of glyphs Warm keeps waiting for the
@@ -32,11 +38,12 @@ const maxReadyRoom = 1024 * 1024
 // that is to show it: for each Warming, its font, the shaping of its
 // texts, and their glyphs rasterized at scale pixels per DIP for text of
 // each of its shades, at each position within a pixel the system's text
-// stack draws them at. The glyphs wait beside the atlases, which only the
+// stack draws them at, then the pairs of its Pairs. The glyphs wait beside the atlases, which only the
 // window's thread changes, until a frame draws them: it copies them in
 // rather than rasterizing them. They look as the glyphs that frame would
 // have rasterized: the same calls make them. Each step holds the System's
-// lock alone, a font, a text's shaping or a glyph, so a frame drawn
+// lock alone, a font, a text's shaping, a glyph or the pairs of one
+// character, so a frame drawn
 // meanwhile waits for one of those at most. Warm ends early once stop, if
 // not nil, reports true, and keeps maxReadyBytes of glyphs waiting at
 // most; those no frame drew for keptGlyphFrames frames after it go. It
@@ -69,7 +76,36 @@ func (s *System) Warm(ws []Warming, scale float32, stop func() bool) int {
 			}
 		}
 	}
+	// The pairs last: glyphs save more of a first frame.
+	for _, w := range ws {
+		s.warmPairs(w.Style, w.Pairs, stop)
+	}
 	return readied
+}
+
+// warmPairs shapes every pair of characters of each set in style, the
+// pairs of one character at a time under the System's lock.
+func (s *System) warmPairs(style Style, sets []string, stop func() bool) {
+	for _, set := range sets {
+		rs := []rune(set)
+		for _, a := range rs {
+			if stop != nil && stop() {
+				return
+			}
+			s.mu.Lock()
+			if style.Lang == "" {
+				style.Lang = s.lang
+			}
+			s.takeAppFonts()
+			e := s.engine()
+			for _, b := range rs {
+				if pair := []rune{a, b}; mayBeASCII(pair, style, nil, false) {
+					e.shape(pair, style, nil, 0, false, false)
+				}
+			}
+			s.mu.Unlock()
+		}
+	}
 }
 
 // warmGlyphID is a glyph of a font.

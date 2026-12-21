@@ -24,6 +24,12 @@ type TextWarmup struct {
 	// one line, which teaches the font's shaping what the windows' labels
 	// shape alike, and the glyphs of its characters are readied.
 	Texts []string
+	// Pairs are sets of characters the documents' text puts side by side
+	// in the font, as the capitals, digits and marks of names and
+	// numbers: every pair of characters of a set is shaped (n² for n
+	// characters), so that a short line of them needs no shaping of its
+	// own. Their glyphs come from Texts.
+	Pairs []string
 }
 
 // WarmText readies text that windows are about to show, on the caller's
@@ -54,7 +60,7 @@ func WarmText(texts []TextWarmup, scale float32, stop func() bool) int {
 func warmings(texts []TextWarmup) []text.Warming {
 	out := make([]text.Warming, 0, len(texts))
 	for _, t := range texts {
-		w := text.Warming{Style: t.Font.style(), Texts: t.Texts}
+		w := text.Warming{Style: t.Font.style(), Texts: t.Texts, Pairs: t.Pairs}
 		w.Style.LetterSpacing = t.LetterSpacing
 		switch {
 		case t.Font.Thicken:
