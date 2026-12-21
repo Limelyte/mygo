@@ -628,6 +628,19 @@ type System struct {
 	subpixel bool
 	// rooms counts MakeRoom calls during the frame.
 	rooms int
+	// ready holds the glyphs Warm rasterized ahead of the frames that
+	// draw them, out of the atlases, which only the window's thread
+	// changes: a frame drawing one copies it in. readyBytes counts their
+	// pixels' bytes, readyRoom the room they take in the coverage and the
+	// color atlas, padding included, and readyFrame is the frame Warm last
+	// readied one at.
+	ready      map[glyphKey]bitmap
+	readyBytes int
+	readyRoom  [2]int
+	readyFrame uint64
+	// rasterized counts the glyphs the engine rasterized for frames
+	// (Rasterized).
+	rasterized uint64
 	// Buffers layouts reuse: the first runes of clusters (line), and the
 	// advances and text of a line ending with an ellipsis (ellipsize).
 	starts     []int
@@ -811,6 +824,7 @@ func (s *System) Reuse() {
 	clear(s.transient)
 	clear(s.recent)
 	s.forgetLeftOut()
+	s.forgetReady()
 	s.rooms = 0
 }
 
@@ -1227,6 +1241,7 @@ func (s *System) forgetAll(f fontForgetter) {
 	clear(s.places)
 	s.clearFastGlyphs()
 	clear(s.runs)
+	s.forgetReady()
 	f.forgetFonts()
 }
 
@@ -1253,6 +1268,7 @@ func (s *System) EndFrame() {
 		}
 	}
 	s.frame++
+	s.expireReady()
 	if k, ok := s.eng.(shapingKeeper); ok {
 		k.endFrame()
 	}

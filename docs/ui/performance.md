@@ -145,6 +145,8 @@ tests with **exact work counts** from `Tester.Stats()`:
 - `Bindings`: bindings and effects executed.
 - `Restyled`: elements whose resolved style changed, from a new style or
   a state (their own or their group's) that they have a style for.
+- `Rasterized`: glyphs the text stack rasterized for the frames, those
+  `ui.WarmText` readied left out.
 
 ```go
 func TestCounterBudget(t *testing.T) {
@@ -170,6 +172,37 @@ func TestCounterBudget(t *testing.T) {
 At runtime, the [inspector](inspector.md#performance-and-issues)'s
 **Performance** tab displays these same counts for each frame of the
 window (excluding the inspector's own panel).
+
+## Text ready before the first frame
+
+A window's first frame finds its fonts, shapes its text and rasterizes
+every glyph it shows, on the main thread, before anything shows: tens of
+milliseconds for a window full of labels, more on a busy machine. When an
+app knows a window is coming, as while it opens a document off the main
+thread, `ui.WarmText` does that work ahead, on the goroutine that calls
+it, for the text the window will show: its fonts (family, size, weight,
+features), the colors it draws them in (on macOS, font smoothing draws
+light text on dark bolder than dark text, so each takes glyphs of its
+own) and its labels, with samples of what its documents hold:
+
+```go
+go ui.WarmText([]ui.TextWarmup{
+	{Font: ui.Font{Size: 13, Weight: 600}, Colors: []style.Color{ink}, Texts: []string{"Documents", "Filter"}},
+	{Font: ui.Font{Size: 12}, Colors: []style.Color{ink, muted}, Texts: []string{"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789 .,:-/"}},
+}, scale, nil)
+```
+
+`scale` is the display's pixels per DIP; warm each scale the window may
+show at. The glyphs wait beside the atlases until a frame draws them,
+which copies them in, so warming never touches what a frame draws, and
+the frame after the warm-up makes room for them at once rather than
+filling its atlas and drawing again. What no frame draws for a few
+seconds goes, as does everything when the system runs short of memory.
+`Stats().Rasterized` counts what a frame still rasterized itself: a test
+that warms a window's text and checks its first frame rasterized nothing
+keeps the warm-up's list whole (see
+[Starting settings](testing.md#starting-settings) for drawing a tester in
+the app's text system, which `WarmText` readies).
 
 <!-- repository-only:start -->
 

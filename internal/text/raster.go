@@ -132,6 +132,9 @@ func (s *System) BeginFrame() {
 	clear(s.transient)
 	s.forgetLeftOut()
 	s.rooms = 0
+	if len(s.ready) > 0 {
+		s.growForReady()
+	}
 }
 
 // forgetLeftOut forgets what the atlases left out, for a new frame or as they
@@ -371,7 +374,11 @@ func (s *System) glyphMiss(fe *glyphFastEntry, key glyphKey, scale float32, q, n
 		case key.shadow > 0:
 			g = derive(s, key.font, key.id, scale, float32(q)/float32(n), key.shade, hint, float32(key.shadow-1)/16)
 		default:
-			g = s.rasterize(key.font, key.id, scale, float32(q)/float32(n), key.shade, key.subpixel, hint)
+			if b, ok := s.ready[key]; ok {
+				g = s.takeReady(key, b)
+			} else {
+				g = s.rasterize(key.font, key.id, scale, float32(q)/float32(n), key.shade, key.subpixel, hint)
+			}
 		}
 		e = &atlasEntry{g, s.frame}
 		if s.failed == failed { // not left out of a full atlas
@@ -568,7 +575,12 @@ func (s *System) engineGlyph(f *Font, id uint32, scale, dx float32, shade Shade,
 }
 
 func (s *System) rasterize(f *Font, id uint32, scale, dx float32, shade Shade, subpixel, hint bool) GlyphImage {
-	b := s.engineGlyph(f, id, scale, dx, shade, subpixel, hint)
+	s.rasterized++
+	return s.placeBitmap(f, s.engineGlyph(f, id, scale, dx, shade, subpixel, hint))
+}
+
+// placeBitmap puts a glyph's bitmap in its atlas.
+func (s *System) placeBitmap(f *Font, b bitmap) GlyphImage {
 	if b.w <= 0 || b.h <= 0 || b.w > 2048 || b.h > 2048 {
 		return GlyphImage{}
 	}
@@ -589,6 +601,7 @@ func (s *System) rasterize(f *Font, id uint32, scale, dx float32, shade Shade, s
 // rasterizeStroke puts the mask of a stroke width pixels wide along the
 // outline of a glyph into the mask atlas (StrokeGlyph).
 func (s *System) rasterizeStroke(f *Font, id uint32, scale, dx float32, shade Shade, hint bool, width float32) GlyphImage {
+	s.rasterized++
 	b := s.engineGlyph(f, id, scale, dx, shade, false, hint)
 	if b.w <= 0 || b.h <= 0 || b.w > 2048 || b.h > 2048 {
 		return GlyphImage{}
@@ -608,6 +621,7 @@ func (s *System) rasterizeStroke(f *Font, id uint32, scale, dx float32, shade Sh
 // rasterizeShadow puts the mask of a glyph blurred by sigma pixels into
 // the mask atlas (ShadowGlyph).
 func (s *System) rasterizeShadow(f *Font, id uint32, scale, dx float32, shade Shade, hint bool, sigma float32) GlyphImage {
+	s.rasterized++
 	b := s.engineGlyph(f, id, scale, dx, shade, false, hint)
 	if b.w <= 0 || b.h <= 0 || b.w > 2048 || b.h > 2048 {
 		return GlyphImage{}

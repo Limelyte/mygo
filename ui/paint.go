@@ -62,6 +62,7 @@ func (e *engine) paint() {
 		e.cornerR = corner
 		reuse = false
 	}
+	rasterized := e.text.Rasterized()
 	e.text.BeginFrame()
 	e.paints++
 	if len(e.stickies) > 0 {
@@ -157,6 +158,7 @@ func (e *engine) paint() {
 		e.text.MakeRoom()
 		reuse = false
 	}
+	e.stats.Rasterized += int(e.text.Rasterized() - rasterized)
 	e.text.EndFrame()
 	e.textGen = [2]uint64{e.text.MaskAtlas.Generation(), e.text.ColorAtlas.Generation()}
 	e.textVer = [2]uint64{e.text.MaskAtlas.Version(), e.text.ColorAtlas.Version()}
