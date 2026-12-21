@@ -160,6 +160,9 @@ type virtual[T any, K comparable] struct {
 	// shows it), -1 for none.
 	want      int
 	wantAlign style.Alignment
+	// wantEnd says want is the last row, whichever that is as the rows are
+	// placed: rows may come between ScrollToEnd and that layout.
+	wantEnd bool
 	// wantPart, when set, shows the part of row want from wantY down,
 	// wantH high, rather than the row (reveal).
 	wantPart     bool
@@ -440,6 +443,7 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 		// bottom, measured as the rows are placed.
 		if to := v.top(v.anchor) + v.off + dy; dy > 0 && to >= v.total()-float64(v.h)-0.5 {
 			v.want, v.wantAlign, v.wantPart, v.wantFrames = v.n-1, style.End, false, 0
+			v.wantEnd = true
 		} else {
 			v.moveTo(to)
 		}
@@ -609,6 +613,7 @@ func (v *virtual[T, K]) landed() {
 	}
 	if !v.land.moving && !v.land.pending && v.landRow < v.n {
 		v.want, v.wantAlign, v.wantPart, v.wantFrames = v.landRow, v.landAlign, false, 0
+		v.wantEnd = false
 	}
 	v.land = nil
 }
@@ -619,6 +624,7 @@ func (v *virtual[T, K]) landed() {
 func (v *virtual[T, K]) show(i int, align style.Alignment) {
 	v.takeOver()
 	v.want, v.wantAlign, v.wantPart, v.wantFrames = i, align, false, 0
+	v.wantEnd = false
 	v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 }
 
@@ -1169,6 +1175,13 @@ func (v *virtual[T, K]) layout(full bool) {
 	if v.land != nil {
 		v.landed()
 	}
+	if v.wantEnd {
+		if v.want >= 0 && v.n > 0 {
+			v.want = v.n - 1
+		} else {
+			v.wantEnd = false
+		}
+	}
 	if v.want >= 0 && v.want < v.n {
 		if v.wantPart {
 			capped = v.showPart(v.want, v.wantY, v.wantH, t)
@@ -1445,6 +1458,7 @@ func (v *virtual[T, K]) followEnd(justify style.Alignment) float64 {
 		return 0
 	}
 	v.want, v.wantAlign, v.wantPart, v.wantFrames = v.n-1, style.End, false, 0
+	v.wantEnd = true
 	if v.glide == nil {
 		return 0
 	}
