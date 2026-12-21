@@ -712,6 +712,7 @@ func (l *ListElement[T, K]) Reveal(i int, y, h float32) {
 		v.held = nil
 		v.takeOver()
 		v.want, v.wantPart, v.wantY, v.wantH, v.wantFrames = i, true, y, h, 0
+		v.wantEnd = false
 		v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 	}
 }
@@ -863,6 +864,7 @@ func (l *ListElement[T, K]) ScrollToEnd() {
 	v := l.v
 	v.following, v.lagFrom = true, 0
 	v.show(v.n-1, style.End)
+	v.wantEnd = true
 }
 
 // Header says which items head sections: the header of the section at the
