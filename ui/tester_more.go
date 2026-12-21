@@ -28,6 +28,14 @@ type TesterOptions struct {
 	// Advance(d) moves it on by d and one frame more. The first frame
 	// (NewTester, NewTesterWith) moves it on by 16 ms as well.
 	Now time.Time
+	// SharedText draws the window in the text system the app's windows
+	// share, as an app's window draws, rather than in one of its own, as
+	// cold as a new app's: what WarmText readied, and what other windows
+	// drawing in it shaped and rasterized, is there for it. Testers
+	// drawing in it at the same time share its glyph atlases, as an app's
+	// windows do; they must draw on one goroutine, as windows draw on
+	// the main thread.
+	SharedText bool
 }
 
 // NewTesterWith makes view in a window of width×height DIPs, as NewTester

@@ -246,6 +246,8 @@ func newTester(setup func(h *testHost), view func(), width, height float32, o Te
 	e := newEngine(h)
 	if h.text != nil {
 		e.text = h.text
+	} else if o.SharedText {
+		// newEngine's: the app's, as its windows draw.
 	} else {
 		// A text system of its own, as cold as a new app's, whatever the
 		// tests before drew (testerTexts).

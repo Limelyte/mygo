@@ -56,6 +56,10 @@ func (a *Atlas) Generation() uint64 { return a.gen }
 // Version increases with every change.
 func (a *Atlas) Version() uint64 { return a.version }
 
+// Used returns how many pixels the lasting shelves take, whole rows:
+// their room left at their ends counts too.
+func (a *Atlas) Used() int { return a.bottom * a.W }
+
 // Changes returns the rectangles changed since version, or full when the
 // renderer, which last uploaded version of generation gen, must upload
 // everything.

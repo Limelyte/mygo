@@ -264,6 +264,14 @@ tt := ui.NewTesterWith(view, 400, 300, ui.TesterOptions{
 })
 ```
 
+A tester draws in a text system of its own, as cold as a new app's.
+`SharedText` draws it in the one the app's windows share instead, as an
+app's window draws, with what `ui.WarmText` readied and what other
+windows drawing in it shaped and rasterized
+([Text ready before the first frame](performance.md#text-ready-before-the-first-frame)).
+Testers drawing in it share its glyph atlases, so they draw on one
+goroutine, as windows draw on the main thread.
+
 ## Closing a tester
 
 A tester the test no longer reaches goes with it. `tt.Close()` closes

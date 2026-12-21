@@ -806,6 +806,9 @@ type Stats struct {
 	// Layers is how many layers of elements (Effect, Cache, Blur) painted
 	// what they hold anew.
 	Layers int
+	// Rasterized is how many glyphs the system's text stack rasterized
+	// for the frames painted, those WarmText readied left out.
+	Rasterized int
 }
 
 func newEngine(h host) *engine {
