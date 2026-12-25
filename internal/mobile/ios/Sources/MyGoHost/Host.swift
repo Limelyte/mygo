@@ -476,17 +476,6 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 
     func notify(_ c: NotifyCall) {
         let center = UNUserNotificationCenter.current()
-        // The buttons' category, named by what it holds, as macOS does.
-        var category = ""
-        if !c.actionIDs.isEmpty {
-            category = "mygo"
-            for i in c.actionIDs.indices {
-                category += "|\(c.actionIDs[i])=\(Host.at(c.actionTitles, i))!\(Host.at(c.actionFlags, i))?\(Host.at(c.actionPlaceholders, i))"
-            }
-            if categories[category] == nil {
-                setCategory(category, c.actionIDs, c.actionTitles, c.actionFlags, c.actionPlaceholders)
-            }
-        }
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             guard granted else {
                 Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? "mygo: notifications are not allowed"))
@@ -509,10 +498,128 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
                 default: break
                 }
             }
-            if !category.isEmpty { content.categoryIdentifier = category }
             let id = c.notificationID.isEmpty ? UUID().uuidString : c.notificationID
-            center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
-                Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? ""))
+            self.withCategory(of: c) { category in
+                if let category { content.categoryIdentifier = category }
+                center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
+                    Go.send(Event.notifyDone(req: c.req, error: error?.localizedDescription ?? ""))
+                }
+            }
+        }
+    }
+
+    // A notification's actions are the actions of its category, which the
+    // app registers with the notification center before it adds the
+    // notification. MyGo makes a category of each set of actions, named
+    // for a hash of them as on macOS, and registers it the first time a
+    // notification of the run has the set. setNotificationCategories
+    // replaces all of the app's categories, so it is given those
+    // registered before, by MyGo, by an earlier run or by a plugin,
+    // together with MyGo's.
+
+    /// MyGo's categories of the run, by identifier; categoryQueue's alone,
+    /// which is suspended while it registers them.
+    private var categories: [String: UNNotificationCategory] = [:]
+    private let categoryQueue = DispatchQueue(label: "dev.mygo.notification-categories")
+
+    /// The columns of a set of actions, as Notify and SetNotificationCategory
+    /// have them.
+    private struct ActionSet {
+        var ids: [String], titles: [String], foreground: [Bool], destructive: [Bool], text: [Bool], placeholders: [String]
+
+        func title(_ i: Int) -> String { i < titles.count ? titles[i] : ids[i] }
+        func asks(_ i: Int) -> Bool { i < text.count && text[i] }
+        func placeholder(_ i: Int) -> String { i < placeholders.count ? placeholders[i] : "" }
+
+        /// The UNNotificationActionOptions of action i.
+        func options(_ i: Int) -> UNNotificationActionOptions {
+            var opts: UNNotificationActionOptions = []
+            if i < foreground.count, foreground[i] { opts.insert(.foreground) }
+            if i < destructive.count, destructive[i] { opts.insert(.destructive) }
+            return opts
+        }
+
+        var actions: [UNNotificationAction] {
+            ids.indices.map { i in
+                if asks(i) {
+                    return UNTextInputNotificationAction(identifier: ids[i], title: title(i), options: options(i),
+                                                         textInputButtonTitle: title(i), textInputPlaceholder: placeholder(i))
+                }
+                return UNNotificationAction(identifier: ids[i], title: title(i), options: options(i))
+            }
+        }
+
+        /// The identifier of the category of the set, macOS's for the same
+        /// one (internal/darwin's categoryIdentifier): a 64-bit FNV-1a hash
+        /// of each action's ID, title and options, and the placeholder of
+        /// one that asks for text, in base 36.
+        var identifier: String {
+            var h: UInt64 = 0xcbf2_9ce4_8422_2325
+            func add<S: Sequence>(_ bytes: S) where S.Element == UInt8 {
+                for b in bytes {
+                    h ^= UInt64(b)
+                    h = h &* 0x0000_0100_0000_01b3
+                }
+            }
+            for i in ids.indices {
+                add(ids[i].utf8)
+                add([0])
+                add(title(i).utf8)
+                add([0, UInt8(truncatingIfNeeded: options(i).rawValue)])
+                if asks(i) {
+                    add([1])
+                    add(placeholder(i).utf8)
+                    add([0])
+                }
+            }
+            return "mygo.actions." + String(h, radix: 36)
+        }
+    }
+
+    /// Calls then with the identifier of the category of c's actions once
+    /// it is registered, nil without actions, on a queue of its own.
+    private func withCategory(of c: NotifyCall, then: @escaping (String?) -> Void) {
+        if c.actionIDs.isEmpty {
+            then(nil)
+            return
+        }
+        let set = ActionSet(ids: c.actionIDs, titles: c.actionTitles, foreground: c.actionForeground,
+                            destructive: c.actionDestructive, text: c.actionText, placeholders: c.actionPlaceholders)
+        let ident = set.identifier
+        register(ident, set, replace: false) { then(ident) }
+    }
+
+    /// A category of the app's own name, which a push names (aps.category).
+    func setNotificationCategory(_ c: SetNotificationCategoryCall) {
+        let set = ActionSet(ids: c.actionIDs, titles: c.actionTitles, foreground: c.actionForeground,
+                            destructive: c.actionDestructive, text: c.actionText, placeholders: c.actionPlaceholders)
+        register(c.id, set, replace: true) {}
+    }
+
+    /// Registers the category ident of set, in place of the one of the run
+    /// with that name only to replace it, and then calls then.
+    private func register(_ ident: String, _ set: ActionSet, replace: Bool, then: @escaping () -> Void) {
+        categoryQueue.async {
+            if !replace, self.categories[ident] != nil {
+                then()
+                return
+            }
+            self.categories[ident] = UNNotificationCategory(identifier: ident, actions: set.actions, intentIdentifiers: [], options: [])
+            let ours = Array(self.categories.values)
+            // Nothing else runs on the queue until the center has them:
+            // asking for the categories after setting them waits for
+            // that, as a notification added before would show without
+            // its buttons.
+            self.categoryQueue.suspend()
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationCategories { have in
+                var all = have.filter { c in !ours.contains { $0.identifier == c.identifier } }
+                all.formUnion(ours)
+                center.setNotificationCategories(all)
+                center.getNotificationCategories { _ in
+                    self.categoryQueue.resume()
+                    then()
+                }
             }
         }
     }
@@ -548,18 +655,35 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { finish(true) }
     }
 
+    /// Completion handlers of didReceiveNotificationResponse waiting for Go's
+    /// NotificationAction listeners to run (main thread only).
+    private var nextActionReq = 1
+    private var actionDone: [Int: () -> Void] = [:]
+
+    func notificationActionDone(_ c: NotificationActionDoneCall) {
+        actionDone.removeValue(forKey: c.req)?()
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
         let n = response.notification
+        let id = n.request.identifier
         switch response.actionIdentifier {
         case UNNotificationDefaultActionIdentifier:
-            break
+            if n.request.trigger is UNPushNotificationTrigger {
+                PluginHost.applicationEvent(.pushOpened(n.request.content.userInfo))
+            }
+            Go.send(Event.notificationClicked(notificationID: id))
+            done()
         case UNNotificationDismissActionIdentifier:
             done()
-            return
         default:
-            // A button: Go does what it asks, maybe with the app in the
-            // background, and says when it is done; iOS gives some 30 s.
+            // One of the notification's actions. The system removes the
+            // notification as a rule; make sure. Hold done until Go's
+            // listeners ran (and any Power.KeepRunning call reached the UI
+            // thread ahead of NotificationActionDone), so iOS does not
+            // suspend a background-launched app before they run. A push's
+            // payload goes with it: the app may have no other record of it.
             let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""
             var data = ""
             if n.request.trigger is UNPushNotificationTrigger {
@@ -567,57 +691,18 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
                 for (k, v) in n.request.content.userInfo where JSONSerialization.isValidJSONObject([v]) { info["\(k)"] = v }
                 if let d = try? JSONSerialization.data(withJSONObject: info) { data = String(decoding: d, as: UTF8.self) }
             }
-            let id = n.request.identifier, action = response.actionIdentifier
-            DispatchQueue.main.async {
-                self.nextResponse += 1
-                let req = self.nextResponse
-                self.responses[req] = done
-                DispatchQueue.main.asyncAfter(deadline: .now() + 25) { self.finishResponse(req) }
-                Go.send(Event.notificationResponse(req: req, notificationID: id, action: action, text: text, data: data))
+            center.removeDeliveredNotifications(withIdentifiers: [id])
+            let deliver = {
+                let req = self.nextActionReq
+                self.nextActionReq += 1
+                self.actionDone[req] = done
+                Go.send(Event.notificationAction(req: req, notificationID: id, action: response.actionIdentifier, text: text, data: data))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                    self.actionDone.removeValue(forKey: req)?()
+                }
             }
-            return
+            if Thread.isMainThread { deliver() } else { DispatchQueue.main.async(execute: deliver) }
         }
-        if n.request.trigger is UNPushNotificationTrigger {
-            PluginHost.applicationEvent(.pushOpened(n.request.content.userInfo))
-        }
-        Go.send(Event.notificationClicked(notificationID: n.request.identifier))
-        done()
-    }
-
-    /// Notification categories by name: the center keeps one set of them.
-    private var categories: [String: UNNotificationCategory] = [:]
-    private var responses: [Int: () -> Void] = [:]
-    private var nextResponse = 0
-
-    static func at(_ a: [String], _ i: Int) -> String { i < a.count ? a[i] : "" }
-
-    func setNotificationCategory(_ c: SetNotificationCategoryCall) {
-        setCategory(c.id, c.actionIDs, c.actionTitles, c.actionFlags, c.actionPlaceholders)
-    }
-
-    /// Main thread only.
-    private func setCategory(_ id: String, _ ids: [String], _ titles: [String], _ flags: [String], _ holders: [String]) {
-        var actions: [UNNotificationAction] = []
-        for i in ids.indices {
-            let f = Host.at(flags, i)
-            let title = Host.at(titles, i)
-            let opts: UNNotificationActionOptions = f.contains("d") ? [.destructive] : []
-            if f.contains("t") {
-                actions.append(UNTextInputNotificationAction(identifier: ids[i], title: title, options: opts,
-                                                             textInputButtonTitle: title, textInputPlaceholder: Host.at(holders, i)))
-            } else {
-                actions.append(UNNotificationAction(identifier: ids[i], title: title, options: opts))
-            }
-        }
-        categories[id] = UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], options: [])
-        UNUserNotificationCenter.current().setNotificationCategories(Set(categories.values))
-    }
-
-    func notificationResponseDone(_ c: NotificationResponseDoneCall) { finishResponse(c.req) }
-
-    /// Main thread only.
-    private func finishResponse(_ req: Int) {
-        if let done = responses.removeValue(forKey: req) { done() }
     }
 
     func removeNotification(_ c: RemoveNotificationCall) {

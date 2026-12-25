@@ -247,7 +247,7 @@ func colorPicker(color *Signal[style.Color], opaque bool) Element {
 		})
 		// The hue, and the opacity.
 		hues := [...]style.Color{style.RGB(255, 0, 0), style.RGB(255, 255, 0), style.RGB(0, 255, 0), style.RGB(0, 255, 255), style.RGB(0, 0, 255), style.RGB(255, 0, 255), style.RGB(255, 0, 0)}
-		channelSlider(c, "Hue", 360, func() float64 { return hsv.Get().h }, func(h float64) {
+		channelSlider(c, func() string { return f.texts().Hue() }, 360, func() float64 { return hsv.Get().h }, func(h float64) {
 			x := hsv.Peek()
 			x.h = h
 			choose(x)
@@ -258,7 +258,7 @@ func colorPicker(color *Signal[style.Color], opaque bool) Element {
 			}
 		})
 		if !opaque {
-			channelSlider(c, "Opacity", 1, func() float64 { return hsv.Get().a }, func(a float64) {
+			channelSlider(c, func() string { return f.texts().Opacity() }, 1, func() float64 { return hsv.Get().a }, func(a float64) {
 				x := hsv.Peek()
 				x.a = a
 				choose(x)
@@ -325,7 +325,7 @@ func colorPicker(color *Signal[style.Color], opaque bool) Element {
 // channelSlider makes a slider of a color picker's channel from 0 to top,
 // named name, reading its value with get and setting it with set, whose
 // track draws.
-func channelSlider(c *Context, name string, top float64, get func() float64, set func(float64), track func(p *Painter, r Rect)) Element {
+func channelSlider(c *Context, name func() string, top float64, get func() float64, set func(float64), track func(p *Painter, r Rect)) Element {
 	e := c.e
 	el := c.add(kindBox).baseStyle(colorLooks().colorSliderStyle).Focusable().Role(RoleSlider).control().Label(name).Step(top / 100)
 	id := el.id

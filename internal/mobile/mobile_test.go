@@ -3,6 +3,7 @@ package mobile
 import (
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -80,6 +81,8 @@ type app struct {
 	files []string
 	// themes counts ThemeChanged.
 	themes atomic.Int32
+	// actions are the notification actions heard, "id action".
+	actions []string
 }
 
 func (a *app) Ready() { close(a.ready) }
@@ -116,9 +119,16 @@ func (a *app) PowerEvent(string)                                 {}
 func (a *app) NetworkChanged(platform.NetworkStatus)             {}
 func (a *app) HotkeyPressed(int)                                 {}
 func (a *app) NotificationClicked(string)                        {}
-func (a *app) NotificationAction(platform.NotificationResponse)  {}
 func (a *app) MediaCommand(platform.MediaCommand, time.Duration) {}
 func (a *app) MemoryWarning()                                    {}
+func (a *app) NotificationAction(r platform.NotificationResponse) {
+	a.mu.Lock()
+	a.actions = append(a.actions, strings.TrimSpace(r.ID+" "+r.Action+" "+r.Text+" "+string(r.Data)))
+	a.mu.Unlock()
+	if r.Done != nil {
+		r.Done()
+	}
+}
 
 // startBackend runs a backend with a fake host, its loop on a goroutine of its
 // own, the main thread, and returns them once the app is ready.

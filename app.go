@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -96,6 +97,7 @@ type Application struct {
 	onDidResignActive listeners[func()]
 	onOpenURL         listeners[func(string)]
 	onOpenFile        listeners[func(string)]
+	onOpenFiles       listeners[func([]string)]
 	onWindowCreated   listeners[func(*Window)]
 
 	onNotificationClick  listeners[func(string)]
@@ -168,6 +170,9 @@ func (a *Application) Run() error {
 		b.App().SetDockMenu(m.snapshot())
 	}
 	quitOnSignals()
+	if startDevBrowser != nil {
+		startDevBrowser()
+	}
 	// Run whatever was scheduled before the event loop existed.
 	b.Signal()
 	err := b.Run()
@@ -696,20 +701,31 @@ func (a *Application) OnOpenFile(fn func(path string)) (off func()) {
 	return a.onOpenFile.add(fn, false)
 }
 
-// OnNotificationClick is called with the ID of every notification of the
-// app that the user clicks, after its OnClick listeners: also one of an
-// earlier run, which no Notification of this run holds, such as the one
-// whose click launched the app (macOS). Register it before Run to receive
-// that one. Give notifications IDs of the app's own, such as the
-// conversation they are about, to know what to open.
+// OnOpenFiles is like OnOpenFile but delivers the paths of one open event
+// together, before any OnOpenFile callbacks. Each listener owns its slice.
+// Register it before Run to receive the files the app was launched with.
+func (a *Application) OnOpenFiles(fn func(paths []string)) (off func()) {
+	return a.onOpenFiles.add(fn, false)
+}
+
+// OnNotificationClick is called on the main thread with the ID of every
+// notification of the app that the user clicks, after its OnClick
+// listeners: also one of an earlier run, which no Notification of this run
+// holds, such as the one whose click launched the app (macOS). Register it
+// before Run to receive that one. Give notifications IDs of the app's own,
+// such as the conversation they are about, to know what to open.
 func (a *Application) OnNotificationClick(fn func(id string)) (off func()) {
 	return a.onNotificationClick.add(fn, false)
 }
 
-// OnNotificationAction is called with a notification's ID and the ID of
-// the action the user chose, after its OnAction listeners: also for one
-// of an earlier run (macOS), like OnNotificationClick.
+// OnNotificationAction is called on the main thread with the ID of every
+// notification of the app on which the user taps an action
+// (NotificationOptions.Actions), and the action's ID, after the
+// notification's OnAction listeners: also one of an earlier run, which no
+// Notification of this run holds. Register it before Run to receive one
+// that started the app. The notification is gone then.
 func (a *Application) OnNotificationAction(fn func(id, action string)) (off func()) {
+	notificationActionsOnce.Do(linkNotificationActions)
 	return a.onNotificationAction.add(fn, false)
 }
 
@@ -720,6 +736,7 @@ func (a *Application) OnNotificationAction(fn func(id, action string)) (off func
 // which no Notification of this run showed. On iOS a button can run the
 // app in the background for it: Hold keeps it running for the work.
 func (a *Application) OnNotificationResponse(fn func(r *NotificationResponse)) (off func()) {
+	notificationActionsOnce.Do(linkNotificationActions)
 	return a.onNotificationReply.add(fn, false)
 }
 
@@ -846,7 +863,15 @@ func (appHandler) OpenURLs(urls []string) {
 		fire1(&App.onOpenURL, u)
 	}
 }
-func (appHandler) OpenFiles(paths []string) {
+func (appHandler) OpenFiles(paths []string) { deliverOpenFiles(paths) }
+
+func deliverOpenFiles(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	for _, fn := range App.onOpenFiles.snapshot() {
+		fn(slices.Clone(paths))
+	}
 	for _, p := range paths {
 		fire1(&App.onOpenFile, p)
 	}

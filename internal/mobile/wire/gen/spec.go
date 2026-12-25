@@ -115,10 +115,13 @@ var calls = []msg{
 
 	{name: "Notify", doc: "a local notification; NotifyDone answers once the system has it",
 		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Title", "string"), f("Subtitle", "string"),
-			f("Body", "string"), f("Group", "string"), f("Silent", "bool"), f("Level", "int"), f("Sound", "string"),
-			f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionFlags", "strings"), f("ActionPlaceholders", "strings")}},
+			f("Body", "string"), f("Group", "string"), f("Silent", "bool"), f("Level", "int"),
+			f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionForeground", "bools"), f("ActionDestructive", "bools"),
+			f("ActionText", "bools"), f("ActionPlaceholders", "strings"), f("Sound", "string")}},
 	{name: "RemoveNotification", args: []field{f("NotificationID", "string")}},
 	{name: "RemoveAllNotifications"},
+	{name: "NotificationActionDone", doc: "Go's listeners for NotificationAction Req ran; the host may finish the system's completion handler or broadcast",
+		args: []field{f("Req", "int")}},
 	{name: "KeepAwake", doc: "keeps the screen on while the app shows", args: []field{f("On", "bool")}},
 	{name: "KeepRunning", doc: "keeps the app running a while in the background, for work the user started (Power.KeepRunning): iOS's background task, Android's short foreground service with Reason in its notification; On is false once the last hold is released",
 		args: []field{f("On", "bool"), f("Reason", "string")}},
@@ -224,10 +227,9 @@ var calls = []msg{
 
 	// The Limelyte fork's calls, kept last so that upstream's keep their numbers.
 	{name: "PreviewFile", doc: "the system's own viewer of a file: Quick Look on iOS, the app that views its type on Android", args: []field{f("Path", "string")}},
-	{name: "SetNotificationCategory", doc: "the buttons of the notifications of category ID, as a push names it (aps.category). A button's flags: d destructive, t asks for a line of text",
-		args: []field{f("ID", "string"), f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionFlags", "strings"), f("ActionPlaceholders", "strings")}},
-	{name: "NotificationResponseDone", doc: "the app is done with NotificationResponse Req: the system may suspend it",
-		args: []field{f("Req", "int")}},
+	{name: "SetNotificationCategory", doc: "the buttons of the notifications of category ID, as a push names it (aps.category); ActionText's ask for a line of text",
+		args: []field{f("ID", "string"), f("ActionIDs", "strings"), f("ActionTitles", "strings"), f("ActionForeground", "bools"), f("ActionDestructive", "bools"),
+			f("ActionText", "bools"), f("ActionPlaceholders", "strings")}},
 }
 
 // events go from the host to Go.
@@ -288,19 +290,21 @@ var events = []msg{
 	{name: "SecretResult", doc: "the answer to a SecretGet or SecretSet that was Pending, on any thread",
 		args: []field{f("Req", "int"), f("Value", "bytes"), f("Found", "bool"), f("Error", "string"), f("Code", "int")}},
 	{name: "NotificationClicked", args: []field{f("NotificationID", "string")}},
+	{name: "NotificationAction", doc: "the user tapped the action Action of a notification, which the host removed; nonzero Req asks Go to answer with NotificationActionDone once the listeners ran and let go. Text is what the action asked for, Data a push's payload, as JSON",
+		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Action", "string"), f("Text", "string"), f("Data", "string")}},
 
 	// Native UI.
 	{name: "Frame", doc: "the display refreshes: draw a frame if one was asked for; Time is the target presentation timestamp in seconds of the host's monotonic clock, or 0", args: []field{f("ID", "int"), f("Time", "float")}},
 	{name: "SurfaceChanged", doc: "the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone",
 		args: []field{f("ID", "int"), f("Handle", "int"), f("Width", "float"), f("Height", "float"), f("Scale", "float"), f("Refresh", "float")}},
 	{name: "SurfaceDestroyed", doc: "the native surface goes: the host waits for Go to let go of it", wait: true, args: []field{f("ID", "int")}},
-	{name: "Touch", doc: `a finger, a pen or a mouse: Phase is "down", "move", "up" or "cancel", Kind "touch", "pen" or "mouse"; Time is seconds of the host's monotonic clock, and pen angles are degrees`,
+	{name: "Touch", doc: `a finger, a pen or a mouse: Phase is "down", "move", "up" or "cancel", Kind "touch", "pen" or "mouse"; Buttons has bits for the primary, the secondary and the middle one, Time is seconds of the host's monotonic clock, pen angles are degrees, and Mods is the modifier keys held`,
 		args: []field{f("ID", "int"), f("Pointer", "int"), f("Phase", "string"), f("Kind", "string"), f("X", "float"), f("Y", "float"),
-			f("Pressure", "float"), f("Buttons", "int"), f("Time", "float"), f("TiltX", "int"), f("TiltY", "int"), f("Twist", "int")}},
-	{name: "Scroll", doc: "a mouse's or a trackpad's scrolling, in DIPs", args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"),
-		f("DX", "float"), f("DY", "float"), f("Precise", "bool"), f("Phase", "string")}},
-	{name: "Key", doc: "a hardware keyboard's key: Down, its name (as ui names keys) and the text it types",
-		args:  []field{f("ID", "int"), f("Down", "bool"), f("Key", "string"), f("Text", "string"), f("Mods", "int"), f("Repeated", "bool")},
+			f("Pressure", "float"), f("Buttons", "int"), f("Time", "float"), f("TiltX", "int"), f("TiltY", "int"), f("Twist", "int"), f("Mods", "int")}},
+	{name: "Scroll", doc: "a mouse's or a trackpad's scrolling, in DIPs, with the modifier keys held", args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"),
+		f("DX", "float"), f("DY", "float"), f("Precise", "bool"), f("Phase", "string"), f("Mods", "int")}},
+	{name: "Key", doc: "a hardware keyboard's key: Down, its name (as ui names keys), the text it types, and Code, its place on the keyboard: a USB HID usage on iOS, Linux's evdev code on Android, 0 for none",
+		args:  []field{f("ID", "int"), f("Down", "bool"), f("Key", "string"), f("Text", "string"), f("Mods", "int"), f("Repeated", "bool"), f("Code", "int")},
 		reply: []field{f("Handled", "bool")}, wait: true},
 	{name: "TextReplace", doc: "the keyboard put Text in Start to End of the document, or with no range in place of the marked text or the selection; answers TextStateReply", wait: true,
 		args: []field{f("ID", "int"), f("HasRange", "bool"), f("Start", "int"), f("End", "int"), f("Text", "string")}},
@@ -339,8 +343,4 @@ var events = []msg{
 
 	{name: "SiteDataDone", doc: "the answer to a call of a website data store: Cookies are ListCookies' lines; Unsupported tells the store cannot do what was asked",
 		args: []field{f("Req", "int"), f("Cookies", "strings"), f("Error", "string"), f("Unsupported", "bool")}},
-
-	// The Limelyte fork's events, kept last.
-	{name: "NotificationResponse", doc: "the user chose a notification's button Action, with the Text it asked for; Data is a push's payload, as JSON. NotificationResponseDone answers",
-		args: []field{f("Req", "int"), f("NotificationID", "string"), f("Action", "string"), f("Text", "string"), f("Data", "string")}},
 }

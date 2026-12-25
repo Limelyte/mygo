@@ -97,35 +97,15 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	d := newDrag(c, style.Vertical)
 	stop := func() {} // cancels the timer set, as the sheet goes
 	ui.OnCleanup(func() { stop() })
-	// rise sends a sheet put in the window up to its first detent once a
-	// frame has laid it out below the window, so that it comes up from
-	// there rather than showing at its detent on its first frame.
-	var panel ui.Element
-	rising := false
-	rise := ui.OnFrame(func(ui.Frame) bool {
-		if !rising {
-			return false
-		}
-		if panel == (ui.Element{}) || ui.Untrack(panel.Bounds).H <= 0 {
-			return true
-		}
-		rising = false
-		if open.Peek() {
-			detent.Set(0)
-		}
-		return false
-	})
 	ui.Watch(open.Get, func(o, _ bool) {
 		if o {
 			stop()
+			// Shown, it goes back up from where it is; otherwise it comes
+			// up once laid out below the window (AfterFrame below).
 			if shown.Peek() {
-				// Still going down: it turns back from where it is.
 				detent.Set(0)
-				return
 			}
 			shown.Set(true)
-			rising = true
-			rise.Start()
 		} else if shown.Peek() {
 			detent.Set(closed)
 			d.stop()
@@ -154,7 +134,15 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	safe := c.SafeArea()
 	win := c.Size()
 	ui.Show(shown, func() {
+		// Laid out below the window, it comes up from there: set before
+		// then, it would show at its detent at once.
+		ui.AfterFrame(func() {
+			if open.Peek() && detent.Peek() == closed {
+				detent.Set(0)
+			}
+		})
 		ui.Overlay(func() {
+			var panel ui.Element
 			back := ui.Box().Style(style.Dynamic(func() style.Attr {
 				frac := 1 - rest(detent.Get())/100
 				if h := ui.Untrack(panel.Bounds).H; h > 0 {
@@ -282,7 +270,7 @@ func ActionSheet(open *ui.Signal[bool], o ActionSheetOptions, actions ...Action)
 				})
 				cancel := ui.Row().BaseStyle(style.Direction(style.Horizontal), style.Height(57), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center),
 					style.Background(style.Palette.Surface), style.Radius(14), pressStyle()).Role(ui.RoleButton).Label(o.Cancel).
-					OnClick(func() { open.Set(false) })
+					Focusable().OnClick(func() { open.Set(false) })
 				cancel.Children(func() {
 					ui.Text(o.Cancel).Style(style.FontWeight(style.Bold), style.TextColor(style.Palette.Accent), style.FontSize(20))
 				})
@@ -316,7 +304,7 @@ func actionRow(a Action, open *ui.Signal[bool], height float32, centered bool) {
 	}
 	row := ui.Row().BaseStyle(style.Direction(style.Horizontal), style.Height(height), style.Align(style.Center), style.Justify(justify),
 		style.Padding(0, 24), pressStyle(), style.Disabled(style.Opacity(0.4))).
-		Role(ui.RoleButton).Label(a.Label).Disabled(a.Disabled).OnClick(func() {
+		Role(ui.RoleButton).Label(a.Label).Disabled(a.Disabled).Focusable().FocusRingOffset(insideRing).OnClick(func() {
 		open.Set(false)
 		if a.OnTap != nil {
 			a.OnTap()

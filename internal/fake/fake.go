@@ -671,6 +671,7 @@ func (b *Backend) ShowNotification(n *platform.Notification, done func(error)) {
 	}
 	// A copy, as a real backend keeps its own.
 	c := *n
+	c.Actions = slices.Clone(n.Actions)
 	b.notifications = append(b.removeNotification(n.ID), &c)
 	b.mu.Unlock()
 	done(nil)
@@ -722,14 +723,15 @@ func (b *Backend) Notification(id string) *platform.Notification {
 // does. It runs on the main thread, like the backends report it.
 func (b *Backend) ClickNotification(id string) { b.h.NotificationClicked(id) }
 
-// ActNotification chooses the action of a notification, as the user does.
-func (b *Backend) ActNotification(id, action string) {
-	b.h.NotificationAction(platform.NotificationResponse{ID: id, Action: action})
-}
+// ClickNotificationAction reports the user's tap of an action of a
+// notification, as the platform does: the notification is gone first. It
+// runs on the main thread, like the backends report it.
+func (b *Backend) ClickNotificationAction(id, action string) { b.ReplyNotification(id, action, "") }
 
-// ReplyNotification chooses a notification's button that asks for text,
-// with text.
+// ReplyNotification is ClickNotificationAction of an action that asks for
+// text, with text.
 func (b *Backend) ReplyNotification(id, action, text string) {
+	b.RemoveNotification(id)
 	b.h.NotificationAction(platform.NotificationResponse{ID: id, Action: action, Text: text})
 }
 
@@ -2147,6 +2149,20 @@ func (b *Backend) RightClickTray(i int) {
 	b.mu.Unlock()
 	if h != nil {
 		h.RightClicked()
+	}
+}
+
+// OpenTrayMenu simulates the user opening the i-th tray icon's menu: its
+// MenuWillOpen, when it has one.
+func (b *Backend) OpenTrayMenu(i int) {
+	b.mu.Lock()
+	var h platform.TrayHandler
+	if i >= 0 && i < len(b.trayOrder) && b.trayOrder[i].menu != nil && !b.trayOrder[i].destroyed {
+		h = b.trayOrder[i].h
+	}
+	b.mu.Unlock()
+	if h != nil {
+		h.MenuWillOpen()
 	}
 }
 

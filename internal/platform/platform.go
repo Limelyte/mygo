@@ -318,7 +318,8 @@ type AppHandler interface {
 	HotkeyBound(id int, keys string)
 	NotificationClicked(id string)
 	// NotificationAction is called when the user chooses one of a
-	// notification's Actions, or of a push notification's category.
+	// notification's Actions, or of a push notification's category; the
+	// notification is gone, removed by the system or by the backend.
 	NotificationAction(r NotificationResponse)
 	// MediaCommand reports a media key or a remote command for what
 	// NowPlaying shows; position is where MediaSeek asks to go.
@@ -1252,7 +1253,12 @@ type NewWindowRequest struct {
 // SchemeRequest is a request for a custom protocol.
 type SchemeRequest struct {
 	BodyReservation SchemeBodyReservation
-	RejectStatus    int // Nonzero when the native request body could not be accepted.
+	// BodyUncounted is set when a backend left a BytesBody uncounted against
+	// SchemeBodyLimits (darwin for POSTs to the bridge's IPC path while
+	// BridgeFetch is active), so the core counts it if it is not a bridge
+	// message.
+	BodyUncounted bool
+	RejectStatus  int // Nonzero when the native request body could not be accepted.
 	// Context is cancelled when the webview no longer needs the response.
 	Context context.Context
 	Method  string
@@ -1297,6 +1303,22 @@ func (r *SchemeRequest) BodyBytes() ([]byte, bool) {
 		return nil, false
 	}
 	return bb.b, true
+}
+
+// CountBody counts a body held in memory against the limits on request
+// bodies if the backend left it uncounted (BodyUncounted), as darwin does
+// for POSTs to the bridge's path while BridgeFetch is active, and returns
+// the status to refuse it with, or 0.
+func (r *SchemeRequest) CountBody() int {
+	if !r.BodyUncounted {
+		return 0
+	}
+	r.BodyUncounted = false
+	b, ok := r.BodyBytes()
+	if !ok || r.BodyReservation.size != 0 {
+		return 0
+	}
+	return r.BodyReservation.Reserve(int64(len(b)))
 }
 
 func (*bytesBody) Close() error { return nil }
@@ -1364,6 +1386,9 @@ const (
 // native item was built from.
 type MenuItem struct {
 	ID             int
+	// Key is the application's MenuItem.ID when set, used to match items
+	// across menu updates without replacing the native items.
+	Key            string
 	Type           MenuItemType
 	Label          string
 	Subtitle       string
@@ -1819,6 +1844,8 @@ type Secrets interface {
 type TrayHandler interface {
 	Clicked()
 	RightClicked()
+	// MenuWillOpen is called just before the tray's menu is shown.
+	MenuWillOpen()
 	// AppearanceChanged tells that the bar the icon shows on turned dark
 	// or light.
 	AppearanceChanged()
@@ -1894,15 +1921,17 @@ type Notification struct {
 	// it gives one.
 	Image  []byte
 	Sender *NotificationSender
-	// Actions are buttons the notification offers besides a click
-	// (macOS); the handler's NotificationAction hears them.
+	// Actions are the notification's buttons, at most 4, each with an ID
+	// and Title of its own (the core checks them).
 	Actions []NotificationAction
 }
 
-// NotificationAction is a button of a notification. Text makes it ask
-// for a line of text, Placeholder that field's hint.
+// NotificationAction is a button on a notification
+// (mygo.NotificationAction). Text makes it ask for a line of text,
+// Placeholder that field's hint.
 type NotificationAction struct {
 	ID, Title   string
+	Foreground  bool
 	Destructive bool
 	Text        bool
 	Placeholder string

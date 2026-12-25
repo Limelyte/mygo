@@ -263,13 +263,16 @@ func (b *Backend) handle(msg []byte) []byte {
 		var e wire.NotificationClickedEvent
 		e.Decode(&r)
 		b.h.NotificationClicked(e.NotificationID)
-	case wire.EventNotificationResponse:
-		var e wire.NotificationResponseEvent
+	case wire.EventNotificationAction:
+		var e wire.NotificationActionEvent
 		e.Decode(&r)
-		resp := platform.NotificationResponse{ID: e.NotificationID, Action: e.Action, Text: e.Text,
-			Done: func() { b.call(&wire.NotificationResponseDone{Req: e.Req}, nil) }}
+		resp := platform.NotificationResponse{ID: e.NotificationID, Action: e.Action, Text: e.Text}
 		if e.Data != "" {
 			resp.Data = []byte(e.Data)
+		}
+		if e.Req != 0 {
+			// The core calls it once the listeners ran and let go.
+			resp.Done = func() { b.call(&wire.NotificationActionDone{Req: e.Req}, nil) }
 		}
 		b.h.NotificationAction(resp)
 	default:

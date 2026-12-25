@@ -92,6 +92,10 @@ func TestNotificationActivationToken(t *testing.T) {
 type notificationTestApp struct {
 	platform.AppHandler
 	clicked []string
+	actions []string
 }
 
 func (a *notificationTestApp) NotificationClicked(id string) { a.clicked = append(a.clicked, id) }
+func (a *notificationTestApp) NotificationAction(r platform.NotificationResponse) {
+	a.actions = append(a.actions, r.ID+" "+r.Action)
+}

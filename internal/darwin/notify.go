@@ -3,8 +3,6 @@
 package darwin
 
 import (
-	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
@@ -68,6 +66,15 @@ func drainMainQueue() {
 	}
 }
 
+// The actionIdentifier of a response to a notification for a click on it
+// (UNNotificationDefaultActionIdentifier), and for its dismissal
+// (UNNotificationDismissActionIdentifier), which only a category with the
+// option customDismissAction reports, as MyGo's have not.
+const (
+	unDefaultActionIdentifier = "com.apple.UNNotificationDefaultActionIdentifier"
+	unDismissActionIdentifier = "com.apple.UNNotificationDismissActionIdentifier"
+)
+
 func registerNotificationDelegate() {
 	if !hasClass("UNUserNotificationCenter") {
 		return
@@ -86,20 +93,21 @@ func registerNotificationDelegate() {
 		method("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:", func(self id, _ objc.SEL, center, resp id, handler uintptr) {
 			ident := goString(send(send(send(send(resp, "notification"), "request"), "identifier"), "self"))
 			action := goString(send(resp, "actionIdentifier"))
-			switch action {
-			case "", "com.apple.UNNotificationDefaultActionIdentifier":
-				theBackend.runOnMain(func() { theBackend.h.NotificationClicked(ident) })
-			case "com.apple.UNNotificationDismissActionIdentifier":
-			default:
-				// A button that asks for text answers with it.
-				text := ""
-				if respondsTo(resp, "userText") {
-					text = goString(send(resp, "userText"))
-				}
-				theBackend.runOnMain(func() {
-					theBackend.h.NotificationAction(platform.NotificationResponse{ID: ident, Action: action, Text: text})
-				})
+			// A button that asks for text answers with it.
+			text := ""
+			if action != unDefaultActionIdentifier && respondsTo(resp, "userText") {
+				text = goString(send(resp, "userText"))
 			}
+			theBackend.runOnMain(func() {
+				switch {
+				case action == "", action == unDefaultActionIdentifier:
+					theBackend.h.NotificationClicked(ident)
+				case action == unDismissActionIdentifier:
+				case notificationActionResponse != nil:
+					// One of the notification's actions (notify_actions.go).
+					notificationActionResponse(ident, action, text)
+				}
+			})
 			callBlock(handler)
 		}),
 	})
@@ -199,11 +207,11 @@ func (b *Backend) addNotification(n *platform.Notification, done func(error)) {
 		if n.Group != "" {
 			send(content, "setThreadIdentifier:", uintptr(nsString(n.Group)))
 		}
-		if len(n.Actions) > 0 {
-			send(content, "setCategoryIdentifier:", uintptr(nsString(b.notificationCategory(n.Actions))))
-		}
 		if n.Level != platform.NotificationActive && respondsTo(content, "setInterruptionLevel:") { // macOS 12+
 			send(content, "setInterruptionLevel:", interruptionLevel(n.Level))
+		}
+		if len(n.Actions) > 0 && notificationCategory != nil {
+			notificationCategory(content, n.Actions)
 		}
 		if len(n.Image) > 0 && attachNotificationImage != nil {
 			done = attachNotificationImage(content, n.Image, done)
@@ -234,6 +242,9 @@ func interruptionLevel(l platform.NotificationLevel) uintptr {
 }
 
 func (b *Backend) submitNotification(n *platform.Notification, content id, done func(error)) {
+	if len(n.Actions) > 0 && awaitNotificationCategory != nil && awaitNotificationCategory(b, n, content, done) {
+		return
+	}
 	req := send(class("UNNotificationRequest"), "requestWithIdentifier:content:trigger:",
 		uintptr(nsString(n.ID)), uintptr(content), 0)
 	blk := newBlock(func(_ objc.Block, nsErr id) {
@@ -311,65 +322,11 @@ func (b *Backend) RemoveAllNotifications() {
 	})
 }
 
-// notificationCategory registers, once, the category whose buttons are
-// actions, and returns its identifier. The center keeps one set of
-// categories, so each new one is added to those before it.
-func (b *Backend) notificationCategory(actions []platform.NotificationAction) string {
-	var key strings.Builder
-	key.WriteString("mygo")
-	for _, a := range actions {
-		fmt.Fprintf(&key, "|%s=%s", a.ID, a.Title)
-		if a.Destructive {
-			key.WriteString("!")
-		}
-		if a.Text {
-			fmt.Fprintf(&key, "?%s", a.Placeholder)
-		}
-	}
-	ident := key.String()
-	if b.notifyCategories[ident] != 0 {
-		return ident
-	}
-	b.setCategory(ident, actions)
-	return ident
-}
-
 // SetNotificationCategory names a set of buttons, as a push names its
 // category.
 func (b *Backend) SetNotificationCategory(ident string, actions []platform.NotificationAction) {
-	if !b.NotificationsSupported() {
+	if nameNotificationCategory == nil || !b.NotificationsSupported() {
 		return
 	}
-	b.runOnMain(func() { b.setCategory(ident, actions) })
-}
-
-func (b *Backend) setCategory(ident string, actions []platform.NotificationAction) {
-	if b.notifyCategories == nil {
-		b.notifyCategories = map[string]id{}
-	}
-	if old := b.notifyCategories[ident]; old != 0 {
-		release(old)
-	}
-	var objs []id
-	for _, a := range actions {
-		opts := uintptr(0)
-		if a.Destructive {
-			opts |= 1 << 1 // UNNotificationActionOptionDestructive
-		}
-		if a.Text {
-			objs = append(objs, send(class("UNTextInputNotificationAction"), "actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:",
-				uintptr(nsString(a.ID)), uintptr(nsString(a.Title)), opts, uintptr(nsString(a.Title)), uintptr(nsString(a.Placeholder))))
-			continue
-		}
-		objs = append(objs, send(class("UNNotificationAction"), "actionWithIdentifier:title:options:",
-			uintptr(nsString(a.ID)), uintptr(nsString(a.Title)), opts))
-	}
-	cat := retain(send(class("UNNotificationCategory"), "categoryWithIdentifier:actions:intentIdentifiers:options:",
-		uintptr(nsString(ident)), uintptr(nsArray(objs...)), uintptr(nsArray()), 0))
-	b.notifyCategories[ident] = cat
-	all := make([]id, 0, len(b.notifyCategories))
-	for _, c := range b.notifyCategories {
-		all = append(all, c)
-	}
-	send(notificationCenter(), "setNotificationCategories:", uintptr(send(class("NSSet"), "setWithArray:", uintptr(nsArray(all...)))))
+	b.runOnMain(func() { withPool(func() { nameNotificationCategory(b, ident, actions) }) })
 }

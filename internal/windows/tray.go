@@ -485,7 +485,12 @@ func (b *Backend) trayMessage(id uint32, event uint32) {
 			t.h.RightClicked()
 		}
 		if t.menu != nil {
-			t.PopUpMenu(t.menu)
+			if t.h != nil {
+				t.h.MenuWillOpen()
+			}
+			if t.menu != nil {
+				t.PopUpMenu(t.menu)
+			}
 		}
 	case ninBalloonUserClick:
 		if n := t.notification; n != "" {
@@ -515,9 +520,10 @@ func iconFromPNG(data []byte, size int) (uintptr, error) {
 
 // Notifications are notification area balloons, which Windows 10 and later
 // show as toasts. They need an icon: the first tray icon, else a temporary
-// one with the application's icon. An app that names its AppUserModelID
-// shows real toasts instead, with buttons (toast.go), and a balloon only
-// when a toast cannot be shown.
+// one with the application's icon. Balloons have no buttons: a
+// notification's Actions are not shown, and only clicks are reported. An
+// app that names its AppUserModelID shows real toasts instead, with
+// buttons (toast.go), and a balloon only when a toast cannot be shown.
 
 type notification struct{ tray *tray }
 
