@@ -210,7 +210,7 @@ func readyAtlas(b bitmap) int {
 // have, and forgets it, or keeps it waiting when the atlas is full.
 func (s *System) takeReady(key glyphKey, b bitmap) GlyphImage {
 	failed := s.failed
-	g := s.placeBitmap(key.font, b)
+	g := s.placeBitmap(key, b, true)
 	if s.failed == failed {
 		s.dropReady(key, b)
 	}
