@@ -445,6 +445,8 @@ export interface AndroidConfig {
   appLinks?: string[];
   /** Lists the app in Android's Share sheet for plain text and links. See `App.OnOpenShare`. */
   receiveSharedText?: boolean;
+  /** Lists the app in the Share sheet for files of these types, as `image/*`, which reach `App.OnOpenFiles`. Unlike `fileAssociations`, it does not offer the app to open such files. */
+  receiveSharedFiles?: string[];
   /**
    * Lets the app reach `localhost`, `127.0.0.1` and `::1` over plain http,
    * which Android refuses before Android 16, for a server of its own on the

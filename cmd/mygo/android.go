@@ -454,6 +454,13 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
 	if c.Android.ReceiveSharedText && !shareMIMEs["text/plain"] {
 		mimeFilter("android.intent.action.SEND", "text/plain")
 	}
+	for _, m := range c.Android.ReceiveSharedFiles {
+		if !shareMIMEs[m] {
+			shareMIMEs[m] = true
+			mimeFilter("android.intent.action.SEND", m)
+			mimeFilter("android.intent.action.SEND_MULTIPLE", m)
+		}
+	}
 	b.WriteString("        </activity>\n")
 	if alias != "" {
 		fmt.Fprintf(&b, `        <activity-alias

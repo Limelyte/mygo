@@ -196,6 +196,7 @@ See [Linux](distribution.md#linux).
 | `keyAlias` | | the alias of the upload key in the keystore |
 | `appLinks` | | the domains the app opens links of, as `example.com`, or a domain and the one path it opens, as `example.com/s` |
 | `receiveSharedText` | `false` | list the app in the Android Share sheet for plain text and links (`text/plain`), delivered to [`App.OnOpenShare`](app.md#shared-text-on-android) |
+| `receiveSharedFiles` | | list the app in the Android Share sheet for files of these types, as `["image/*"]`, delivered to `App.OnOpenFiles`, without offering it to open them |
 | `cleartextLocalhost` | `false` | lets the app reach `localhost`, `127.0.0.1` and `::1` over plain http, which Android refuses before Android 16, for a server of its own on the loopback. Development builds always have it, and the dev server's host too |
 | `adaptiveIcon` | | the launcher's icon, in layers: `foreground`, a square PNG, and `background`, a color |
 | `notificationIcon` | | a square PNG, 96×96 or more, whose opaque parts show by the app's notifications; without it most icons show as a plain square |

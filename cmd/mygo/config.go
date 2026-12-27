@@ -417,6 +417,10 @@ type Android struct {
 	// ReceiveSharedText lists the app in Android's Share sheet for plain
 	// text and links (ACTION_SEND, text/plain). See mygo.App.OnOpenShare.
 	ReceiveSharedText bool `json:"receiveSharedText"`
+	// ReceiveSharedFiles lists the app in the Share sheet for files of these
+	// types, as "image/*", which reach mygo.App.OnOpenFiles. Unlike
+	// fileAssociations, it does not offer the app to open such files.
+	ReceiveSharedFiles []string `json:"receiveSharedFiles"`
 	// CleartextLocalhost lets the app's web views and requests reach
 	// localhost, 127.0.0.1 and ::1 over plain http, which Android refuses
 	// otherwise before Android 16: for a server of the app's own on the
@@ -808,6 +812,11 @@ func (c *Config) validateMobile() error {
 		h, path, ok := strings.Cut(l, "/")
 		if !hostRe.MatchString(h) || ok && !appLinkPathRe.MatchString(path) {
 			return fmt.Errorf("android.appLinks: %q is not a host, as example.com or *.example.com, or a host and a path, as example.com/s, without https://", l)
+		}
+	}
+	for _, m := range c.Android.ReceiveSharedFiles {
+		if kind, sub, ok := strings.Cut(m, "/"); !ok || kind == "" || sub == "" || strings.ContainsAny(m, " ;") {
+			return fmt.Errorf("android.receiveSharedFiles: %q is not a MIME type, as image/* or application/pdf", m)
 		}
 	}
 	if a := c.Android.AdaptiveIcon; a != nil {

@@ -315,6 +315,25 @@ func TestIOSInfoPlistFileAssociations(t *testing.T) {
 	}
 }
 
+// Files shared are not files to open: no VIEW.
+func TestAndroidManifestReceiveSharedFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeBytes(t, filepath.Join(dir, jsonConfig), []byte(`{"android":{"receiveSharedFiles":["image/*","application/pdf","image/*"]}}`))
+	c, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := string(androidManifest(c, nil))
+	if strings.Count(m, `android:mimeType="image/*"`) != 2 || strings.Count(m, `android:mimeType="application/pdf"`) != 2 ||
+		strings.Count(m, `android.intent.action.SEND_MULTIPLE"`) != 2 || strings.Contains(m, "android.intent.action.VIEW") {
+		t.Errorf("filters:\n%s", m)
+	}
+	writeBytes(t, filepath.Join(dir, jsonConfig), []byte(`{"android":{"receiveSharedFiles":["png"]}}`))
+	if _, err := loadConfig(dir); err == nil || !strings.Contains(err.Error(), "receiveSharedFiles") {
+		t.Errorf("no MIME type: %v", err)
+	}
+}
+
 // Text sharing alone registers only SEND. An existing text/plain file
 // association keeps its three actions without a second SEND filter.
 func TestAndroidManifestReceiveSharedText(t *testing.T) {
