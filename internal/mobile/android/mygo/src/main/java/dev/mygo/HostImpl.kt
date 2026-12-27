@@ -541,7 +541,9 @@ object HostImpl : HostCalls {
     }
 
     override fun focus(c: FocusCall) {
-        windows[c.id]?.view?.requestFocus()
+        val w = windows[c.id] ?: return
+        w.view?.requestFocus()
+        (w as? WebWindow)?.showKeyboard()
     }
 
     // Pages.

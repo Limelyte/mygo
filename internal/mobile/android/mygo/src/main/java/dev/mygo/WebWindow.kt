@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -263,6 +264,20 @@ class WebWindow(context: Context, c: CreateWindowCall) : HostWindow(context, c.i
         bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
         bmp.recycle()
         Go.send(Event.captured(req, out.toByteArray(), ""))
+    }
+
+    /**
+     * Shows the keyboard for a page the app gave the focus, whose caret is in
+     * a text field: Android itself does so only for a tap. Whether it is in
+     * one the web view learns from its own process, a moment later.
+     */
+    fun showKeyboard(tries: Int = 10) {
+        if (!web.isFocused) return
+        if (web.onCheckIsTextEditor()) {
+            val imm = web.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            if (imm.isActive(web) && imm.showSoftInput(web, 0)) return
+        }
+        if (tries > 0) web.postDelayed({ showKeyboard(tries - 1) }, 50)
     }
 
     override fun close() {
