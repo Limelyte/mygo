@@ -474,6 +474,9 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
 // density: 48dp. Those of an adaptive icon's layers are 108dp.
 var androidIconSizes = map[string]int{"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
+// androidNotificationIcon is the resource that PluginHost.notificationIcon finds.
+const androidNotificationIcon = "mygo_notification"
+
 // androidIcons writes the launcher icon at each density into res, with the
 // adaptive icon of Android 8.0 and later over it. It reports whether the app
 // has one.
@@ -496,6 +499,25 @@ func androidIcons(c *Config, res string) (bool, error) {
 		if legacy == nil {
 			// Systems older than Android 8.0 show the icon's two layers as one.
 			if legacy, err = flattenAdaptiveIcon(fg, a.Background); err != nil {
+				return false, err
+			}
+		}
+	}
+	if p := c.Android.NotificationIcon; p != "" {
+		src, err := os.ReadFile(c.path(p))
+		if err != nil {
+			return false, err
+		}
+		img, err := png.Decode(bytes.NewReader(src))
+		if err != nil {
+			return false, fmt.Errorf("%s: %v", p, err)
+		}
+		if b := img.Bounds(); b.Dx() != b.Dy() || b.Dx() < 96 {
+			return false, fmt.Errorf("android.notificationIcon: %s is %dx%d, not a square of 96x96 or more", p, b.Dx(), b.Dy())
+		}
+		for density, size := range androidIconSizes {
+			// 24dp, half of a launcher icon.
+			if err := writeIconPNG(filepath.Join(res, "drawable-"+density, androidNotificationIcon+".png"), resize(img, size/2)); err != nil {
 				return false, err
 			}
 		}

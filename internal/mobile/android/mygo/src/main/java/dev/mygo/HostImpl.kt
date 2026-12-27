@@ -891,7 +891,7 @@ object HostImpl : HostCalls {
         val open = Intent(app, MyGoActivity::class.java).putExtra("mygo.notification", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(app, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = android.app.Notification.Builder(app, channel)
-            .setSmallIcon(app.applicationInfo.icon)
+            .setSmallIcon(PluginHost.notificationIcon(app))
             .setContentTitle(c.title)
             .setContentText(c.body)
             .setContentIntent(pi)

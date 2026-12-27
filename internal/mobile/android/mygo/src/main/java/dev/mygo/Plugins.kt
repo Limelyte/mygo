@@ -52,6 +52,11 @@ object PluginHost {
         return viewMakers[type]?.invoke(context, id, a)
     }
 
+    /** The icon of the app's notifications: android.notificationIcon's, or else the launcher's. */
+    @android.annotation.SuppressLint("DiscouragedApi")
+    fun notificationIcon(c: Context): Int =
+        c.resources.getIdentifier("mygo_notification", "drawable", c.packageName).takeIf { it != 0 } ?: c.applicationInfo.icon
+
     /** Hears the Intents that open the app, for what a plugin's own open it with. */
     var onIntent: ((Intent) -> Unit)? = null
 

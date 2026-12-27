@@ -404,6 +404,30 @@ func TestAndroidAdaptiveIcon(t *testing.T) {
 	}
 }
 
+func TestAndroidNotificationIcon(t *testing.T) {
+	dir := t.TempDir()
+	writeBytes(t, filepath.Join(dir, "n.png"), solidPNG(t, 96, color.NRGBA{255, 255, 255, 255}))
+	writeBytes(t, filepath.Join(dir, "small.png"), solidPNG(t, 24, color.NRGBA{255, 255, 255, 255}))
+	c := &Config{root: dir, Android: Android{NotificationIcon: "n.png"}}
+	res := filepath.Join(dir, "res")
+	if has, err := androidIcons(c, res); has || err != nil {
+		t.Fatalf("it is no launcher icon: %v, %v", has, err)
+	}
+	for density, size := range map[string]int{"mdpi": 24, "xxxhdpi": 96} {
+		data, err := os.ReadFile(filepath.Join(res, "drawable-"+density, "mygo_notification.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg, err := png.DecodeConfig(bytes.NewReader(data)); err != nil || cfg.Width != size {
+			t.Errorf("%s: %d, %v", density, cfg.Width, err)
+		}
+	}
+	c.Android.NotificationIcon = "small.png"
+	if _, err := androidIcons(c, res); err == nil || !strings.Contains(err.Error(), "24x24") {
+		t.Errorf("a small one: %v", err)
+	}
+}
+
 func TestAndroidIconsWithoutOne(t *testing.T) {
 	if has, err := androidIcons(&Config{root: t.TempDir()}, t.TempDir()); has || err != nil {
 		t.Errorf("%v, %v", has, err)

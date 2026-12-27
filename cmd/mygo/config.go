@@ -430,6 +430,10 @@ type Android struct {
 	// AdaptiveIcon is the launcher icon of Android 8.0 and later, which the
 	// launcher masks and moves. Without it, launchers show icon as it is.
 	AdaptiveIcon *AndroidAdaptiveIcon `json:"adaptiveIcon"`
+	// NotificationIcon is a square PNG of 96x96 or more whose opaque parts
+	// alone show, in the system's color, by the app's notifications. Without
+	// it the system shows the shape of icon, a plain square for most.
+	NotificationIcon string `json:"notificationIcon"`
 	// Splash is the color of the screen the system shows while the app
 	// starts, as "#102030" (default: the theme's).
 	Splash string `json:"splash"`
