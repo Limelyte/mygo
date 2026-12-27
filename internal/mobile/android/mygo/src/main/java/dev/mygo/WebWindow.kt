@@ -190,13 +190,17 @@ class WebWindow(context: Context, c: CreateWindowCall) : HostWindow(context, c.i
     }
 
     /** Lays the page out inside the system's bars and above the keyboard. */
-    override fun insetsChanged() {
+    override fun keepClear() {
         val c = covered()
         val lp = web.layoutParams as FrameLayout.LayoutParams
         if (lp.leftMargin != c[1] || lp.topMargin != c[0] || lp.rightMargin != c[3] || lp.bottomMargin != maxOf(c[2], c[4])) {
             lp.setMargins(c[1], c[0], c[3], maxOf(c[2], c[4]))
             web.layoutParams = lp
         }
+    }
+
+    override fun insetsChanged() {
+        keepClear()
         reportSize()
     }
 

@@ -298,6 +298,10 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             vp.width = frame.width()
             vp.height = frame.height()
             h.window.view.layoutParams = vp
+            // In the same layout: a page the content just moved off the
+            // keyboard would else be shorter by it twice, for a frame.
+            h.window.placedBottom = frame.bottom
+            h.window.keepClear()
             h.window.view.post { h.window.reportSize() }
             h.box = clip
             h.covers = covers

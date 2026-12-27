@@ -14,6 +14,11 @@ abstract class HostWindow(val context: Context, val id: Long) {
     var fill = 0
     /** The surface showing this window under it, as a web view in native UI. */
     var holder: SurfaceWindow? = null
+    /**
+     * Where the bottom of the window goes in its holder, in pixels: known as
+     * the holder places it, before the layout that moves it there.
+     */
+    var placedBottom = 0
 
     /**
      * What covers the window, in pixels: the system's bars and the cutout
@@ -24,6 +29,18 @@ abstract class HostWindow(val context: Context, val id: Long) {
     fun covered(): IntArray {
         Navigation.sheetCovered(this)?.let { return it }
         val root = HostImpl.root
+        // Native UI keeps what it holds clear of the bars, or scrolls it out of
+        // the window, where they don't cover it: only the keyboard can.
+        holder?.let { h ->
+            if (HostImpl.ime.bottom <= 0) return IntArray(5)
+            var bottom = placedBottom
+            var v: View? = h.view
+            while (v != null && v !== root) {
+                bottom += v.top
+                v = v.parent as? View
+            }
+            return intArrayOf(0, 0, 0, 0, maxOf(0, HostImpl.ime.bottom - (root.height - bottom)))
+        }
         // Where layout puts it, without the translation of a page sliding
         // in, which ends where layout put it.
         var x = 0
@@ -38,9 +55,6 @@ abstract class HostWindow(val context: Context, val id: Long) {
         val h = if (view.height > 0) view.height else root.height
         val bars = HostImpl.bars
         val below = root.height - (y + h)
-        // Native UI keeps what it holds clear of the bars, or scrolls it out of
-        // the window, where they don't cover it: only the keyboard can.
-        if (holder != null) return intArrayOf(0, 0, 0, 0, if (HostImpl.ime.bottom > 0) maxOf(0, HostImpl.ime.bottom - below) else 0)
         val right = root.width - (x + w)
         return intArrayOf(
             maxOf(0, bars.top - y), maxOf(0, bars.left - x), maxOf(0, bars.bottom - below), maxOf(0, bars.right - right),
@@ -61,6 +75,9 @@ abstract class HostWindow(val context: Context, val id: Long) {
         last = size
         Go.send(Event.resized(id, size[0], size[1], size[2], size[3], size[4], size[5], size[6], size[7], DoubleArray(0), DoubleArray(0), ""))
     }
+
+    /** Lays what the window shows out clear of what covers it (covered). */
+    open fun keepClear() {}
 
     /** The insets changed: lays the window out again and tells Go. */
     open fun insetsChanged() = reportSize()
