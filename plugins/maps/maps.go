@@ -47,6 +47,8 @@ type Marker struct {
 	At LatLng `json:"at"`
 	// Title shows as it's tapped.
 	Title string `json:"title,omitempty"`
+	// Color is the pin's, as #RRGGBB; red by default.
+	Color string `json:"color,omitempty"`
 }
 
 // Map is a map in a window. Show it with ui.WebView.
@@ -94,7 +96,7 @@ func (m *Map) Camera(ctx context.Context) (center LatLng, zoom float64, err erro
 
 // AddMarker puts a pin on the map, in place of one of its ID.
 func (m *Map) AddMarker(ctx context.Context, marker Marker) error {
-	return m.call(ctx, "addMarker", map[string]any{"marker": marker.ID, "lat": marker.At.Lat, "lng": marker.At.Lng, "title": marker.Title}, nil)
+	return m.call(ctx, "addMarker", map[string]any{"marker": marker.ID, "lat": marker.At.Lat, "lng": marker.At.Lng, "title": marker.Title, "color": marker.Color}, nil)
 }
 
 // RemoveMarker takes a pin off the map.

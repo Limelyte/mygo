@@ -1,5 +1,12 @@
 package dev.mygo
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.drawable.BitmapDrawable
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
@@ -21,12 +28,42 @@ private class Tiles(private val template: String) : OnlineTileSourceBase("mygo",
         .replace("{y}", MapTileIndex.getY(index).toString())
 }
 
+/** A pin of a color, its point at the middle of the bottom. */
+private fun pin(context: Context, color: Int): BitmapDrawable {
+    val dp = context.resources.displayMetrics.density
+    val r = 13 * dp
+    val edge = 2 * dp
+    val w = 2 * (r + edge)
+    val h = 38 * dp
+    val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val c = r + edge
+    val shape = Path().apply { addCircle(c, c, r, Path.Direction.CW) }
+    shape.op(Path().apply {
+        moveTo(c - r * 0.8f, c + r * 0.6f)
+        lineTo(c, h - edge)
+        lineTo(c + r * 0.8f, c + r * 0.6f)
+        close()
+    }, Path.Op.UNION)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = color
+    canvas.drawPath(shape, paint)
+    paint.color = Color.WHITE
+    canvas.drawCircle(c, c, r * 0.36f, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeJoin = Paint.Join.ROUND
+    paint.strokeWidth = edge
+    canvas.drawPath(shape, paint)
+    return BitmapDrawable(context.resources, bitmap)
+}
+
 class MapsPlugin : MyGoPlugin {
     private class Holder(val id: Long, val map: MapView) {
         val pins = HashMap<String, Marker>()
     }
 
     private val maps = HashMap<Long, Holder>()
+    private val looks = HashMap<Int, BitmapDrawable>()
 
     init {
         PluginHost.registerView("map") { context, id, args ->
@@ -87,6 +124,8 @@ class MapsPlugin : MyGoPlugin {
                 val m = Marker(h.map)
                 m.position = at
                 m.title = args.optString("title").ifEmpty { null }
+                val color = runCatching { Color.parseColor(args.optString("color")) }.getOrDefault(Color.rgb(0xE5, 0x39, 0x35))
+                m.icon = looks.getOrPut(color) { pin(h.map.context, color) }
                 m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 m.setOnMarkerClickListener { marker, map ->
                     PluginHost.emit("maps", "markerTap", mapOf("id" to id, "marker" to name))

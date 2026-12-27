@@ -4,11 +4,19 @@ import UIKit
 /// A pin, which knows its ID.
 private final class Pin: MKPointAnnotation {
     var id = ""
+    var color: UIColor?
 }
 
-/// Zoom as web maps have it, from MapKit's span of longitude.
+/// A color as #RRGGBB.
+private func color(_ hex: String) -> UIColor? {
+    guard hex.count == 7, hex.hasPrefix("#"), let v = Int(hex.dropFirst(), radix: 16) else { return nil }
+    return UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+/// Zoom as web maps have it, from MapKit's span of longitude: at 0 the world is
+/// 256 points wide.
 private func span(zoom: Double, height: CGFloat, width: CGFloat) -> MKCoordinateSpan {
-    let lng = 360 / pow(2, zoom)
+    let lng = 360 / pow(2, zoom) * max(Double(width), 1) / 256
     let ratio = width > 0 ? Double(height / width) : 1
     return MKCoordinateSpan(latitudeDelta: min(lng * ratio, 180), longitudeDelta: min(lng, 360))
 }
@@ -84,6 +92,7 @@ private final class MapHolder: NSObject, MKMapViewDelegate, UIGestureRecognizerD
         let v = m.dequeueReusableAnnotationView(withIdentifier: "pin") as? MKMarkerAnnotationView
             ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "pin")
         v.annotation = annotation
+        v.markerTintColor = (annotation as? Pin)?.color
         v.canShowCallout = annotation.title != nil
         return v
     }
@@ -114,7 +123,7 @@ final class MapsPlugin: MyGoPlugin {
             reply(.success(nil))
         case "camera":
             let r = h.map.region
-            let zoom = r.span.longitudeDelta > 0 ? log2(360 / r.span.longitudeDelta) : 0
+            let zoom = r.span.longitudeDelta > 0 ? log2(360 / r.span.longitudeDelta * max(Double(h.map.bounds.width), 1) / 256) : 0
             reply(.success(["Lat": r.center.latitude, "Lng": r.center.longitude, "Zoom": zoom]))
         case "addMarker":
             let name = args["marker"] as? String ?? ""
@@ -123,6 +132,7 @@ final class MapsPlugin: MyGoPlugin {
             pin.id = name
             pin.coordinate = at
             if let t = args["title"] as? String, !t.isEmpty { pin.title = t }
+            pin.color = color(args["color"] as? String ?? "")
             h.pins[name] = pin
             h.map.addAnnotation(pin)
             reply(.success(nil))
