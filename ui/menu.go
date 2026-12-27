@@ -365,7 +365,8 @@ func (m *Menu) platformMenu(byID *[]*MenuItem) *platform.Menu {
 	for _, it := range m.items {
 		*byID = append(*byID, it)
 		p := &platform.MenuItem{
-			ID: len(*byID), Type: it.kind, Label: it.label, Subtitle: it.subtitle,
+			Danger: it.danger,
+			ID:     len(*byID), Type: it.kind, Label: it.label, Subtitle: it.subtitle,
 			Enabled: !it.disabled, Visible: true, Checked: it.checked, ToolTip: it.tooltip,
 			Accelerator: accelerator(it.mods, it.key), Icon: it.icon,
 		}
@@ -890,8 +891,8 @@ type drawnMenu struct {
 	subOf       int
 	// subAt is the item whose submenu shows, -1 for none, which its row
 	// reads expanded by; name is a submenu's, its item's label.
-	subAt   *Signal[int]
-	name    string
+	subAt *Signal[int]
+	name  string
 	// trigger is the menu button a root menu opened from, which names
 	// it when it has no name of its own, as ARIA's menu button pattern.
 	trigger nodeID

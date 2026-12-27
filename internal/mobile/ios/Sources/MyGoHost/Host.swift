@@ -865,21 +865,50 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         UIPasteboard.general.image = UIImage(data: Data(c.png))
     }
 
-    /// A menu shown by the app, as a context menu: an action sheet, from the
-    /// point on an iPad.
+    /// A menu shown by the app at a point of the window: the system's own,
+    /// as a button's, where it can be opened without a touch on one (iOS
+    /// 17.4), and else an action sheet.
     func popupMenu(_ c: PopupMenuCall) {
+        if #available(iOS 17.4, *), let host = (presenter.view ?? root.view) {
+            let at = c.x == 0 && c.y == 0 ? CGPoint(x: host.bounds.midX, y: host.bounds.midY) : host.convert(CGPoint(x: c.x, y: c.y), from: root.view)
+            let b = MenuAnchor(frame: CGRect(origin: at, size: CGSize(width: 1, height: 1)))
+            var answered = false
+            let answer = { (id: Int) in
+                if answered { return }
+                answered = true
+                Go.send(Event.menuPicked(req: c.req, item: id))
+            }
+            b.menu = c.items.withUnsafeBytes { buf in
+                var r = WireReader(buf)
+                return MenuAnchor.menu("", &r, buf.count, answer)
+            }
+            b.showsMenuAsPrimaryAction = true
+            b.preferredMenuElementOrder = .fixed
+            b.closed = { answer(0) }
+            host.addSubview(b)
+            b.performPrimaryAction()
+            return
+        }
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         c.items.withUnsafeBytes { buf in
             var r = WireReader(buf)
+            var under: [String] = []
             while r.at < buf.count {
-                let id = r.int(), label = r.string(), enabled = r.bool(), checked = r.bool()
-                if id == 0 { continue }
-                let a = UIAlertAction(title: label, style: .default) { _ in
-                    Go.send(Event.menuPicked(req: c.req, item: id))
+                switch r.int() {
+                case 1:
+                    let id = r.int(), label = r.string()
+                    _ = r.string()
+                    let enabled = r.bool(), checked = r.bool(), danger = r.bool()
+                    let a = UIAlertAction(title: (under + [label]).joined(separator: " › "), style: danger ? .destructive : .default) { _ in
+                        Go.send(Event.menuPicked(req: c.req, item: id))
+                    }
+                    a.isEnabled = enabled
+                    if checked { a.setValue(true, forKey: "checked") }
+                    sheet.addAction(a)
+                case 2: under.append(r.string())
+                case 3: under.removeLast()
+                default: break
                 }
-                a.isEnabled = enabled
-                if checked { a.setValue(true, forKey: "checked") }
-                sheet.addAction(a)
             }
         }
         sheet.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { _ in
@@ -988,4 +1017,45 @@ final class PreviewSource: NSObject, QLPreviewControllerDataSource, QLPreviewCon
     func numberOfPreviewItems(in _: QLPreviewController) -> Int { 1 }
     func previewController(_: QLPreviewController, previewItemAt _: Int) -> QLPreviewItem { url as NSURL }
     func previewControllerDidDismiss(_: QLPreviewController) { closed?() }
+}
+
+/// What a menu the app shows opens from: a button nobody sees, gone with it.
+private final class MenuAnchor: UIButton {
+    var closed: (() -> Void)?
+
+    /// The menu backend.go's encodeMenu wrote. Its groups are menus shown
+    /// inline, which the system draws lines between.
+    static func menu(_ title: String, _ r: inout WireReader, _ end: Int, _ pick: @escaping (Int) -> Void) -> UIMenu {
+        var groups: [[UIMenuElement]] = [[]]
+        read: while r.at < end {
+            switch r.int() {
+            case 0: groups.append([])
+            case 1:
+                let id = r.int(), label = r.string(), subtitle = r.string(), enabled = r.bool(), checked = r.bool(), danger = r.bool()
+                let a = UIAction(title: label, subtitle: subtitle.isEmpty ? nil : subtitle, state: checked ? .on : .off) { _ in pick(id) }
+                if danger { a.attributes.insert(.destructive) }
+                if !enabled { a.attributes.insert(.disabled) }
+                groups[groups.count - 1].append(a)
+            case 2:
+                let label = r.string()
+                groups[groups.count - 1].append(menu(label, &r, end, pick))
+            default: break read
+            }
+        }
+        groups.removeAll { $0.isEmpty }
+        if groups.count == 1 { return UIMenu(title: title, children: groups[0]) }
+        return UIMenu(title: title, children: groups.map { UIMenu(options: .displayInline, children: $0) })
+    }
+
+    override func contextMenuInteraction(_ i: UIContextMenuInteraction, willEndFor c: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
+        super.contextMenuInteraction(i, willEndFor: c, animator: animator)
+        // The item picked is told on the way out: after it, none was.
+        let done = {
+            DispatchQueue.main.async {
+                self.closed?()
+                self.removeFromSuperview()
+            }
+        }
+        if let animator { animator.addCompletion(done) } else { done() }
+    }
 }

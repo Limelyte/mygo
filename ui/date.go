@@ -30,8 +30,8 @@ func dateLooks() *dateLook {
 			calendarTitle:   style.FontWeight(style.Bold),
 			calendarArrow:   style.Of(buttonStyle.get(), style.Padding(4, 10), style.MinHeight(24)),
 			calendarWeek:    style.Direction(style.Horizontal),
-			calendarWeekday: style.Of(style.Width(32), style.TextAlign(style.Center), style.FontSize(11), style.TextColor(style.Palette.TextMuted)),
-			calendarDayStyle: style.Of(style.Width(32), style.Height(28), themedRadius(6), style.Align(style.Center), style.Justify(style.Center),
+			calendarWeekday: style.Of(style.Width(32), style.Grow(1), style.TextAlign(style.Center), style.FontSize(11), style.TextColor(style.Palette.TextMuted)),
+			calendarDayStyle: style.Of(style.Width(32), style.Grow(1), style.Height(28), themedRadius(6), style.Align(style.Center), style.Justify(style.Center),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 				style.Checked(style.Background(style.Palette.Accent), style.TextColor(style.Palette.AccentText))),
 			dateInputStyle: style.Of(buttonStyle.get(), style.Justify(style.SpaceBetween), style.AlignSelf(style.Start), style.MinWidth(130), style.Padding(5, 8, 5, 10)),
@@ -52,6 +52,8 @@ type calendar struct {
 	browse bool
 	choose func(day time.Time)
 	grid   Element
+	// height is a day's, 0 for the usual.
+	height *Signal[float32]
 	// changed runs as the user changes the date, for the OnChange of
 	// the element the calendar is part of.
 	changed func()
@@ -71,7 +73,7 @@ type calendar struct {
 //	ui.Calendar(due).Label("Due date")
 func Calendar(date *Signal[time.Time]) *CalendarElement {
 	c := cur()
-	cal := &calendar{}
+	cal := &calendar{height: NewSignal[float32](0)}
 	el := calendarView(c, date, cal)
 	cal.changed = func() { c.e.userChanged(el.id) }
 	return &CalendarElement{Element: el, cal: cal}
@@ -92,6 +94,14 @@ func (cal *CalendarElement) Browse() *CalendarElement {
 // popover closing as the user picks a day.
 func (cal *CalendarElement) OnChoose(fn func(day time.Time)) *CalendarElement {
 	cal.cal.choose = fn
+	return cal
+}
+
+// DayHeight sets how tall the days are, 28 at first: 44 for fingers. A
+// calendar wider than its days need, as one with a style.Width of Fill,
+// gives each the same share of the width.
+func (cal *CalendarElement) DayHeight(h float32) *CalendarElement {
+	cal.cal.height.Set(h)
 	return cal
 }
 
@@ -148,7 +158,10 @@ func calendarView(c *Context, date *Signal[time.Time], cal *calendar) Element {
 			cell.Checked(func() bool { return chosen.Is(day()) })
 			cell.Style(style.Dynamic(func() style.Attr {
 				n := day()
-				var s [3]style.Attr
+				var s [4]style.Attr
+				if h := cal.height.Get(); h > 0 {
+					s[3] = style.Height(h)
+				}
 				if dayOf(n).Month() != firstOf(v.first.Get()).Month() {
 					s[0] = style.TextColor(style.Palette.TextMuted)
 				}
@@ -461,7 +474,7 @@ func DateInput(date *Signal[time.Time]) Element {
 		return false
 	})
 	Popover(el, open, func(panel Element) {
-		cal := &calendar{browse: true, choose: func(time.Time) { open.Set(false) }, changed: func() { e.userChanged(id) }}
+		cal := &calendar{browse: true, height: NewSignal[float32](0), choose: func(time.Time) { open.Set(false) }, changed: func() { e.userChanged(id) }}
 		calendarView(c, date, cal).Focus()
 	})
 	return el

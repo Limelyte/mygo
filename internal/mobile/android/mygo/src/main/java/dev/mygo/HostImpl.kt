@@ -1188,24 +1188,29 @@ object HostImpl : HostCalls {
         root.addView(anchor, lp)
         val menu = android.widget.PopupMenu(a, anchor)
         val r = WireReader(c.items)
-        var group = 0
-        var order = 0
-        while (!r.done()) {
-            val id = r.int()
-            val label = r.string()
-            val enabled = r.bool()
-            val checked = r.bool()
-            if (id == 0L) {
-                group++
-                continue
-            }
-            val item = menu.menu.add(group, id.toInt(), order++, label)
-            item.isEnabled = enabled
-            if (checked) {
-                item.isCheckable = true
-                item.isChecked = true
+        // As backend.go's encodeMenu writes them.
+        fun read(into: android.view.Menu) {
+            var group = 0
+            var order = 0
+            while (!r.done()) {
+                when (r.int().toInt()) {
+                    0 -> group++
+                    1 -> {
+                        val item = into.add(group, r.int().toInt(), order++, r.string())
+                        r.string() // a subtitle, which these menus have no place for
+                        item.isEnabled = r.bool()
+                        if (r.bool()) {
+                            item.isCheckable = true
+                            item.isChecked = true
+                        }
+                        r.bool() // that it destroys, which these do not mark
+                    }
+                    2 -> read(into.addSubMenu(group, 0, order++, r.string()))
+                    else -> return
+                }
             }
         }
+        read(menu.menu)
         var picked = 0L
         menu.setOnMenuItemClickListener {
             picked = it.itemId.toLong()

@@ -180,7 +180,9 @@ type MenuItem struct {
 	// chosen. Other menus use the focused window, which may be nil.
 	Click func(item *MenuItem, win *Window)
 
-	uid    int
+	uid int
+	// danger is platform.MenuItem's, of a menu of the Content.
+	danger bool
 	parent *Menu
 	sub    *Menu
 	// roleLabel is the label the item took from its role, which says it
@@ -633,6 +635,7 @@ func (it *MenuItem) snapshotLocked() *platform.MenuItem {
 		Key:            it.ID,
 		Label:          it.Label,
 		Subtitle:       it.Subtitle,
+		Danger:         it.danger,
 		Badge:          it.Badge,
 		BadgeAlign:     platform.BadgeAlignment(it.BadgeAlign),
 		BadgeShape:     platform.BadgeShape(it.BadgeShape),

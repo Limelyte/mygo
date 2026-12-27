@@ -1385,7 +1385,7 @@ const (
 // MenuItem is a snapshot of a menu item. ID identifies the public item the
 // native item was built from.
 type MenuItem struct {
-	ID             int
+	ID int
 	// Key is the application's MenuItem.ID when set, used to match items
 	// across menu updates without replacing the native items.
 	Key            string
@@ -1403,7 +1403,10 @@ type MenuItem struct {
 	Enabled        bool
 	Visible        bool
 	Checked        bool
-	ToolTip        string
+	// Danger shows that it destroys something, where the system\'s menus can:
+	// iOS\'s do.
+	Danger  bool
+	ToolTip string
 	// Icon is the image beside the label, nil for none.
 	Icon *MenuIcon
 	// IconColor, when set, is the color of a template Icon in the menus

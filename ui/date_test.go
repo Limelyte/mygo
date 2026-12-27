@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/internal/l10n"
 	"github.com/egoist/mygo/internal/platform"
+	"github.com/egoist/mygo/style"
 )
 
 // changes counts the values a signal takes after the first.
@@ -508,5 +509,25 @@ func TestTimeInputTouchKeyboard(t *testing.T) {
 	}
 	if tt.TextInputState().Active {
 		t.Error("on the half of the day, the keyboard stays")
+	}
+}
+
+// A calendar given a width shares it among the days, as tall as asked.
+func TestCalendarFills(t *testing.T) {
+	tt := NewTester(func() {
+		Calendar(NewSignal(time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC))).DayHeight(44).Style(style.Width(420))
+	}, 420, 500)
+	day := func(name string) Rect {
+		for _, a := range tt.AccessAll() {
+			if a.Name == name {
+				return a.Bounds
+			}
+		}
+		t.Fatalf("no %s", name)
+		return Rect{}
+	}
+	first, last := day("December 6, 2026"), day("December 12, 2026")
+	if first.W != 60 || first.H != 44 || last.X+last.W != 420 {
+		t.Errorf("a week goes from %v to %v", first, last)
 	}
 }
