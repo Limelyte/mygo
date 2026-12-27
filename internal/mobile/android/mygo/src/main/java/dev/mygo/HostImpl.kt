@@ -1190,6 +1190,7 @@ object HostImpl : HostCalls {
         val r = WireReader(c.items)
         // As backend.go's encodeMenu writes them.
         fun read(into: android.view.Menu) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) into.setGroupDividerEnabled(true)
             var group = 0
             var order = 0
             while (!r.done()) {
