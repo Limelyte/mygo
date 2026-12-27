@@ -145,7 +145,8 @@ running after `mygo dev` ends, as starting it again is slow.
   the system's suggestions and input methods (composition included), and
   a hardware keyboard's keys work as on the desktop ([Text](interface.md#text)).
 - **Accessibility**: VoiceOver and TalkBack read native UI's elements and
-  act on them.
+  act on them, and the page of a web view among them, where the content
+  has it.
 - **Android's back** pops the window pushed last, goes back in a page,
   closes what Escape closes in native UI, goes back in a `ui.Router`, or
   else leaves the app running in the background. The system knows

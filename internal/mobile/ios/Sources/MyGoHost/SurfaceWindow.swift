@@ -36,7 +36,9 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     var isSecureTextEntry = false
     var textContentType: UITextContentType! = nil
 
-    private var elements: [AccessElement]?
+    /// What VoiceOver reads, in order: elements of native UI, and the views
+    /// held under them where the content has them, which have their own.
+    private var elements: [NSObject]?
 
     /// What Go's renderer adds its layer to, from its thread. The view's own
     /// layer is UIKit's, which allows changes on the main thread alone.
@@ -261,10 +263,12 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         guard let i = held.firstIndex(where: { $0.window === w }) else { return }
         held[i].clip.removeFromSuperview()
         held.remove(at: i)
+        heldChanged()
     }
 
     func placeViews(_ places: [UInt8]) {
         var shown: [Held] = []
+        let before = held.filter { !$0.clip.isHidden }.map { $0.window.id }
         places.withUnsafeBytes { buf in
             var r = WireReader(buf)
             while r.at < buf.count {
@@ -285,6 +289,20 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
             }
         }
         for h in held where !shown.contains(where: { $0 === h }) { h.clip.isHidden = true }
+        if held.filter({ !$0.clip.isHidden }).map({ $0.window.id }) != before { heldChanged() }
+    }
+
+    /// The views that show are others: VoiceOver reads the elements again, if
+    /// it ever did.
+    private func heldChanged() {
+        guard elements != nil else { return }
+        elements = nil
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+
+    /// The view held under this one with an ID, while it shows.
+    fileprivate func shownView(_ id: Int) -> HostWindow? {
+        held.first { $0.window.id == id && !$0.clip.isHidden }?.window
     }
 
     private var pressedAt: TimeInterval = -1
@@ -854,6 +872,7 @@ private final class SelectionRect: UITextSelectionRect {
 final class AccessElement: UIAccessibilityElement {
     var node = 0
     var actions = 0
+    var group = false
     var box = CGRect.zero
     weak var surface: SurfaceWindow?
 
@@ -868,21 +887,38 @@ final class AccessElement: UIAccessibilityElement {
         case tab = 18, toggleButton = 31, menuItem = 40, heading = 43
     }
 
-    static func decode(_ b: [UInt8], in surface: SurfaceWindow) -> [AccessElement] {
-        var out: [AccessElement] = []
+    static func decode(_ b: [UInt8], in surface: SurfaceWindow) -> [NSObject] {
+        var out: [NSObject] = []
         b.withUnsafeBytes { buf in
             var r = WireReader(buf)
             while r.at < buf.count {
                 let e = AccessElement(accessibilityContainer: surface)
                 e.surface = surface
                 e.node = r.int()
-                _ = r.int() // the parent: VoiceOver reads the elements in order
+                let parent = r.int() // VoiceOver reads the elements in order
                 let role = r.int()
                 let label = r.string(), value = r.string(), hint = r.string()
                 e.box = CGRect(x: r.float(), y: r.float(), width: r.float(), height: r.float())
                 let states = r.int()
                 e.actions = r.int()
+                e.group = role == Role.group.rawValue
                 let level = r.int()
+                let view = r.int()
+                // A web view, or a plugin's, reads its own elements, here
+                // among the others. Go leaves it out under a modal layer.
+                if view != 0 {
+                    guard let v = surface.shownView(view) else { continue }
+                    // The name of the group around it names the view, as an
+                    // element of the group's own would cover the page.
+                    v.accessibilityLabel = nil
+                    if let g = out.last as? AccessElement, g.node == parent, g.group {
+                        out.removeLast()
+                        v.accessibilityLabel = g.accessibilityLabel
+                    }
+                    v.accessibilityContainerType = .semanticGroup
+                    out.append(v)
+                    continue
+                }
                 e.accessibilityLabel = label
                 e.accessibilityValue = value.isEmpty ? nil : value
                 e.accessibilityHint = hint.isEmpty ? nil : hint

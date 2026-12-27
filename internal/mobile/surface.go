@@ -292,7 +292,7 @@ func (s *surface) UpdateAccessibility(tree *platform.AccessTree) {
 		for i := range tree.Nodes {
 			a, b := &old.Nodes[i], &tree.Nodes[i]
 			if a.ID != b.ID || a.Label != b.Label || a.Value != b.Value || a.Bounds != b.Bounds || a.States != b.States ||
-				a.Now != b.Now || a.Min != b.Min || a.Max != b.Max || a.Actions != b.Actions || a.Description != b.Description {
+				a.Now != b.Now || a.Min != b.Min || a.Max != b.Max || a.Actions != b.Actions || a.Description != b.Description || a.WebView != b.WebView {
 				changed = true
 				break
 			}
@@ -781,6 +781,13 @@ func (s *surface) accessTree() []byte {
 		w.Int(int(n.States))
 		w.Int(int(n.Actions))
 		w.Int(n.Level)
+		// The view the surface holds whose own elements stand here: the
+		// host puts it among the elements, where the tree has it.
+		view := 0
+		if v, ok := n.WebView.(*window); ok && !v.closed {
+			view = v.id
+		}
+		w.Int(view)
 	}
 	return w.Buf
 }

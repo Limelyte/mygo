@@ -3200,7 +3200,7 @@ func (m *TextInputEndedEvent) Decode(r *Reader) {
 	m.ID = r.Int()
 }
 
-// AccessibilityTreeEvent is the accessible elements, encoded as Nodes: for each, its ID, parent, role, label, value, hint, frame and actions.
+// AccessibilityTreeEvent is the accessible elements, encoded as Nodes: for each, its ID, parent, role, label, value, hint, frame, states, actions, level and, where a view the window holds stands, the view's ID (0 for none).
 type AccessibilityTreeEvent struct {
 	ID int
 }

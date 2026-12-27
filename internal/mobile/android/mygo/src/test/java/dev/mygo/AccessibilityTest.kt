@@ -66,10 +66,10 @@ class AccessibilityTest {
         val w = WireWriter()
         // Unnamed group: skipped
         w.int(1); w.int(0); w.int(0); w.string(""); w.string(""); w.string("")
-        w.float(0.0); w.float(0.0); w.float(300.0); w.float(200.0); w.int(0); w.int(0); w.int(0)
+        w.float(0.0); w.float(0.0); w.float(300.0); w.float(200.0); w.int(0); w.int(0); w.int(0); w.int(0)
         // Button: kept
         w.int(4); w.int(1); w.int(2); w.string("Play"); w.string(""); w.string("Starts song")
-        w.float(10.0); w.float(20.0); w.float(80.0); w.float(40.0); w.int(1); w.int(3); w.int(0)
+        w.float(10.0); w.float(20.0); w.float(80.0); w.float(40.0); w.int(1); w.int(3); w.int(0); w.int(0)
 
         val decoded = Node.decode(w.toByteArray())
         assertEquals(1, decoded.size)
@@ -77,5 +77,24 @@ class AccessibilityTest {
         assertEquals("Play", decoded[0].label)
         assertEquals("Starts song", decoded[0].hint)
         assertEquals(3L, decoded[0].actions)
+    }
+
+    // A web view's node has no name, and stands where the page's elements go.
+    @Test fun decodeKeepsHeldViewsInPlace() {
+        val w = WireWriter()
+        fun put(id: Long, role: Long, label: String, y: Double, view: Long) {
+            w.int(id); w.int(0); w.int(role); w.string(label); w.string(""); w.string("")
+            w.float(0.0); w.float(y); w.float(100.0); w.float(40.0); w.int(0); w.int(0); w.int(0); w.int(view)
+        }
+        put(2, 2, "Back", 0.0, 0)
+        put((1L shl 62) or 3, 0, "", 40.0, 7)
+        put(4, 2, "Bold", 80.0, 0)
+
+        val decoded = Node.decode(w.toByteArray())
+        assertEquals(listOf(0L, 7L, 0L), decoded.map { it.view })
+        assertEquals(listOf("Back", "", "Bold"), decoded.map { it.label })
+        assertEquals(2, Node.hitTest(decoded, 50.0, 20.0))
+        assertEquals(View.NO_ID, Node.hitTest(decoded, 50.0, 60.0))
+        assertEquals(4, Node.hitTest(decoded, 50.0, 100.0))
     }
 }

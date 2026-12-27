@@ -68,6 +68,12 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             viewTreeObserver.removeOnPreDrawListener(away)
             super.onDetachedFromWindow()
         }
+
+        // The surface alone: the views it holds are among its elements, where
+        // the content has them (Provider), not after all of them.
+        override fun addChildrenForAccessibility(out: ArrayList<View>) {
+            out.add(surface)
+        }
     }.apply {
         addView(surface, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
     }
@@ -228,7 +234,14 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     fun hold(w: HostWindow) {
         w.holder = this
         (w.view.parent as? android.view.ViewGroup)?.removeView(w.view)
-        val clip = android.widget.FrameLayout(context)
+        val clip = object : android.widget.FrameLayout(context) {
+            override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(info)
+                info.setParent(surface)
+            }
+        }
+        // An element, for what it holds to have a parent the surface gives.
+        clip.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         clip.clipChildren = true
         clip.addView(w.view, android.widget.FrameLayout.LayoutParams(0, 0))
         box.addView(clip, 0, android.widget.FrameLayout.LayoutParams(0, 0))
@@ -250,6 +263,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         if (i < 0) return
         box.removeView(held[i].clip)
         held.removeAt(i)
+        heldChanged()
     }
 
     fun placeViews(places: ByteArray) {
@@ -263,6 +277,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             return Rect((x * d).toInt(), (y * d).toInt(), ((x + w) * d).toInt(), ((y + h) * d).toInt())
         }
         val shown = HashSet<Held>()
+        val before = held.filter { it.clip.visibility == View.VISIBLE }
         var order = 0
         while (!r.done()) {
             val id = r.int()
@@ -294,6 +309,14 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             shown.add(h)
         }
         for (h in held) if (h !in shown) h.show(false)
+        if (before != held.filter { it.clip.visibility == View.VISIBLE }) heldChanged()
+    }
+
+    /** The views that show are others: TalkBack reads the elements again, if it ever did. */
+    private fun heldChanged() {
+        if (nodes == null) return
+        nodes = null
+        surface.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
     /** A finger going down on a view it holds, which gets it: the content hears of it. */
@@ -495,8 +518,15 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         val r = Go.ask(Event.accessibilityTree(wid)) ?: return emptyList()
         val n = Node.decode(AccessibilityTreeReply(r).nodes)
         nodes = n
-        if (accessFocus != View.NO_ID && n.none { it.id.toInt() == accessFocus }) accessFocus = View.NO_ID
-        if (hoveredNode != View.NO_ID && n.none { it.id.toInt() == hoveredNode }) hoveredNode = View.NO_ID
+        // What the content leaves out, as under a modal layer, is not read:
+        // its page would go on telling of itself.
+        for (h in held) {
+            h.clip.importantForAccessibility =
+                if (n.any { it.view == h.window.id }) View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        if (accessFocus != View.NO_ID && n.none { it.view == 0L && it.id.toInt() == accessFocus }) accessFocus = View.NO_ID
+        if (hoveredNode != View.NO_ID && n.none { it.view == 0L && it.id.toInt() == hoveredNode }) hoveredNode = View.NO_ID
         return n
     }
 
@@ -1068,7 +1098,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         @Suppress("DEPRECATION")
         val e = if (android.os.Build.VERSION.SDK_INT >= 30) AccessibilityEvent(type) else AccessibilityEvent.obtain(type)
         e.packageName = context.packageName
-        val n = nodes?.firstOrNull { it.id.toInt() == id }
+        val n = nodes?.firstOrNull { it.view == 0L && it.id.toInt() == id }
         e.className = n?.className ?: surface.javaClass.name
         if (n != null) {
             val label = if (n.role == 9L) n.value.ifEmpty { n.label } else n.label
@@ -1085,10 +1115,16 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             if (virtualId == View.NO_ID) {
                 val info = AccessibilityNodeInfo.obtain(surface)
                 surface.onInitializeAccessibilityNodeInfo(info)
-                for (n in nodes) info.addChild(surface, n.id.toInt())
+                for (n in nodes) {
+                    if (n.view == 0L) {
+                        info.addChild(surface, n.id.toInt())
+                    } else {
+                        held.firstOrNull { it.window.id == n.view && it.clip.visibility == View.VISIBLE }?.let { info.addChild(it.clip) }
+                    }
+                }
                 return info
             }
-            val n = nodes.firstOrNull { it.id.toInt() == virtualId } ?: return null
+            val n = nodes.firstOrNull { it.view == 0L && it.id.toInt() == virtualId } ?: return null
             val info = AccessibilityNodeInfo.obtain(surface, virtualId)
             // What Android added after the minimum SDK (state descriptions
             // in 30, tooltips and headings in 28) goes through androidx,
@@ -1187,7 +1223,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
                 }
             }
             val name = Node.actionName(action) ?: return false
-            val node = tree().firstOrNull { it.id.toInt() == virtualId } ?: return false
+            val node = tree().firstOrNull { it.view == 0L && it.id.toInt() == virtualId } ?: return false
             if (action == AccessibilityNodeInfo.ACTION_CLICK && (node.states and 2L != 0L || node.actions and 1L == 0L)) {
                 return false
             }
@@ -1240,6 +1276,9 @@ class Node(
     val id: Long, val parent: Long, val role: Long, val label: String, val value: String, val hint: String,
     val x: Double, val y: Double, val w: Double, val h: Double, val states: Long, val actions: Long,
 ) {
+    /** The view the surface holds that stands here with elements of its own, 0 for none. */
+    var view = 0L
+
     val className: String
         get() = when (role) {
             1L -> "android.widget.TextView"
@@ -1270,14 +1309,14 @@ class Node(
             else -> null
         }
 
-        /** The innermost visible node containing (x, y) in DIPs, or View.NO_ID (-1). */
+        /** The innermost visible node containing (x, y) in DIPs, or View.NO_ID (-1), also on a view held under the surface, which has its own. */
         fun hitTest(nodes: List<Node>, x: Double, y: Double): Int {
             for (i in nodes.lastIndex downTo 0) {
                 val n = nodes[i]
                 if (n.states and 1024L != 0L) continue
                 if (n.w <= 0.0 || n.h <= 0.0) continue
                 if (x >= n.x && x < n.x + n.w && y >= n.y && y < n.y + n.h) {
-                    return n.id.toInt()
+                    return if (n.view == 0L) n.id.toInt() else View.NO_ID
                 }
             }
             return View.NO_ID
@@ -1290,9 +1329,10 @@ class Node(
                 val n = Node(r.int(), r.int(), r.int(), r.string(), r.string(), r.string(),
                     r.float(), r.float(), r.float(), r.float(), r.int(), r.int())
                 r.int() // the level
+                n.view = r.int()
                 if (n.id == 0L) break
                 // Groups without a name hold others, which TalkBack reads.
-                if (n.role == 0L && n.label.isEmpty() && n.value.isEmpty()) continue
+                if (n.view == 0L && n.role == 0L && n.label.isEmpty() && n.value.isEmpty()) continue
                 out.add(n)
             }
             return out

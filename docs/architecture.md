@@ -1420,7 +1420,10 @@ exclude `ios` and `android`, which their constraints otherwise include.
   after each frame. Selection handles draw in `ui` (`ui/touch_text.go`), the
   edit menu and the magnifier are the system's. VoiceOver and TalkBack ask for
   the accessibility tree when they read the window (`AccessibilityTree`), which
-  turns on the content's (`AccessibilityOn`).
+  turns on the content's (`AccessibilityOn`). The node of a view held under the
+  surface names it, and the hosts put the view there among the elements: iOS in
+  `accessibilityElements`, Android as a child of the surface's virtual root. One
+  the tree leaves out, as under a modal layer, is not read.
 - **Views in native UI.** A web view or a plugin's view is a window whose
   `Parent` is the surface's, under it in the host, in a view that clips it
   (`PlaceViews`), showing through the frames' holes (`scene.OpHole`) as on

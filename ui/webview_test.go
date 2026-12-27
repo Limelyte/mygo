@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/internal/platform"
@@ -345,6 +346,38 @@ func TestWebViewAccess(t *testing.T) {
 	}
 	if !found {
 		t.Error("the page is not in the web view's element")
+	}
+}
+
+// What a modal layer covers is not read, the page included: phones' hosts go
+// by the page's node to read it.
+func TestWebViewAccessUnderDialog(t *testing.T) {
+	page := newTestWebView()
+	open := NewSignal(false)
+	tt := NewTester(func() {
+		Text("Before")
+		WebView(page).Style(style.Grow(1))
+		Text("After")
+		Dialog(open, func(Element) { Text("Sure?") })
+	}, 300, 200)
+	read := func() (got []string) {
+		for _, n := range tt.accessTree().Nodes {
+			switch {
+			case n.WebView == page.n:
+				got = append(got, "page")
+			case n.Role == platform.RoleText:
+				got = append(got, n.Label)
+			}
+		}
+		return got
+	}
+	if got, want := read(), []string{"Before", "page", "After"}; !slices.Equal(got, want) {
+		t.Errorf("read %q, want %q", got, want)
+	}
+	open.Set(true)
+	tt.Frame()
+	if got, want := read(), []string{"Sure?"}; !slices.Equal(got, want) {
+		t.Errorf("under a dialog, read %q, want %q", got, want)
 	}
 }
 

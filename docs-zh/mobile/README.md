@@ -75,7 +75,7 @@ mygo.KeepState(a)
 - **原生 UI 在安全区域内布局**：避开系统栏、屏幕的挖孔，以及显示时的键盘，而窗口背景铺满边缘。网页在系统栏之内布局，在 Android 上还位于键盘之上。
 - **触摸**见[手指](interface.md#手指)；`Tester.FingerDown`、`FingerMove` 和 `FingerUp` 用手指测试视图。
 - **键盘**在原生 UI 的元素接收文本时显示，带有系统的输入建议和输入法（包括组字），硬件键盘的按键与桌面上一样可用（[文本](interface.md#文本)）。
-- **辅助功能**：VoiceOver 和 TalkBack 能朗读原生 UI 的元素并对它们操作。
+- **辅助功能**：VoiceOver 和 TalkBack 能朗读原生 UI 的元素并对它们操作，也能在内容放置 Web 视图的位置读到其中的页面。
 - **Android 的返回**会弹出最后推入的窗口、在网页中后退、关闭原生 UI 中 Escape 会关闭的东西、在 `ui.Router` 中后退，否则让应用在后台继续运行。系统会提前知道这些，以支持预测性返回：`ui.Router` 的页面跟随手势移动，没有可返回的内容时，系统显示应用离开的动画。
 - **生命周期**：应用从不自己退出。进入后台是电源事件 `"suspend"`（`Power.OnSuspend`），回到前台是 `"resume"` 和 `App.OnActivate`。两者之间帧会停止。系统可能在后台结束应用：`App.OnSaveState` 保存恢复所需的内容，下次启动时可以在 `App.RestoredState` 中找到。
 - **文件关联**（`fileAssociations`）让“文件”应用为这些文件列出此应用，它们会传给 `App.OnOpenFile`：在 iOS 上是文件所在的位置，在 Android 上是应用缓存中的副本。在 Android 上，应用还会成为这些 MIME 类型的分享面板目标。

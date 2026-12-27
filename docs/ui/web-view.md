@@ -157,8 +157,8 @@ web view's element; clicking native UI gives the keyboard back.
 
 Tab stops at the web view in focus order: Tab moves into the page's
 elements (Shift+Tab from the end) and continues to the next native
-control once Tab leaves the page. Assistive technology (VoiceOver, Orca)
-finds the page inside the web view's element.
+control once Tab leaves the page. Assistive technology (VoiceOver, Orca,
+TalkBack) finds the page inside the web view's element.
 
 ## Keys the page leaves
 
