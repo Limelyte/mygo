@@ -29,6 +29,7 @@
 | `videoplayer` | 原生 UI 中的视频：AVPlayer 和 MediaPlayer |
 | `biometrics` | 面容 ID、触控 ID、指纹、设备密码 |
 | `sensors` | 加速度计、陀螺仪和磁力计 |
+| `schedule` | 由系统在稍后的时间显示的通知，无论届时应用是否在运行 |
 | `push` | APNs 和 Firebase 的令牌、消息，以及被轻点的通知（iOS 设备需要描述文件中有推送通知能力，Android 上需要一个 Firebase 项目） |
 | `purchases` | App 内购买和订阅：StoreKit 2 和 Google Play 结算 |
 | `permissionflow` | 应用能否使用相机、麦克风、照片、通讯录等，请求授权，以及系统的设置 |
