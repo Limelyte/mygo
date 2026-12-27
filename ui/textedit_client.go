@@ -361,7 +361,10 @@ func (ed *textEdit) describe(an *platform.AccessNode) {
 // reading Composing as composing starts or ends.
 func (ed *textEdit) setComposing(s string) {
 	was := ed.composing != ""
-	ed.composing = s
+	if s != ed.composing {
+		ed.composing = s
+		ed.e.changed(ed.composedSig)
+	}
 	if was != (s != "") {
 		ed.e.changed(ed.composeSig)
 	}

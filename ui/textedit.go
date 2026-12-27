@@ -80,6 +80,8 @@ type textEdit struct {
 	// composeSig tells those reading Composing that composing started
 	// or ended.
 	composeSig changeSig
+	// composedSig tells those reading ComposedText that it changed.
+	composedSig changeSig
 	// imeBase is the start of the paragraph input methods last read.
 	imeBase int
 

@@ -249,6 +249,19 @@ func (t *TextInputElement) ReplaceText(start, end int, s string) *TextInputEleme
 // ends.
 func (t *TextInputElement) Composing() bool { return t.ed.isComposing() }
 
+// ComposedText is the text as the input shows it, with what an input
+// method composes in it, which the input's value holds only once composed.
+// Android's keyboards compose every word as it is typed, so a search
+// that follows the typing reads this one. A binding, memo or effect
+// reading it runs again as what is composed changes; it reads the value
+// for the other changes.
+func (t *TextInputElement) ComposedText() string {
+	ed := t.ed
+	readChanges(&ed.composedSig)
+	s, _ := ed.TextForRange(TextInputRange{Start: 0, End: ed.virtualUnits(ed.virtualLen())})
+	return s
+}
+
 // isComposing reports whether an input method composes, tracked.
 func (ed *textEdit) isComposing() bool {
 	readChanges(&ed.composeSig)
