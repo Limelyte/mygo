@@ -13,12 +13,14 @@ private func color(_ hex: String) -> UIColor? {
     return UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
 }
 
-/// Zoom as web maps have it, from MapKit's span of longitude: at 0 the world is
-/// 256 points wide.
-private func span(zoom: Double, height: CGFloat, width: CGFloat) -> MKCoordinateSpan {
-    let lng = 360 / pow(2, zoom) * max(Double(width), 1) / 256
-    let ratio = width > 0 ? Double(height / width) : 1
-    return MKCoordinateSpan(latitudeDelta: min(lng * ratio, 180), longitudeDelta: min(lng, 360))
+/// What a map of a size shows at a zoom as web maps have it: at 0 the world is
+/// 256 points wide. In MapKit's flat map, as a span of degrees comes out wrong
+/// far from the equator.
+private func rect(_ at: CLLocationCoordinate2D, zoom: Double, size: CGSize) -> MKMapRect {
+    let point = MKMapSize.world.width / 256 / pow(2, zoom)
+    let c = MKMapPoint(at)
+    let w = Double(size.width) * point, h = Double(size.height) * point
+    return MKMapRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
 }
 
 private final class MapHolder: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
@@ -52,7 +54,7 @@ private final class MapHolder: NSObject, MKMapViewDelegate, UIGestureRecognizerD
             pending = (at, zoom)
             return
         }
-        map.setRegion(MKCoordinateRegion(center: at, span: span(zoom: zoom, height: map.bounds.height, width: map.bounds.width)), animated: animated)
+        map.setVisibleMapRect(rect(at, zoom: zoom, size: map.bounds.size), animated: animated)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
@@ -122,9 +124,10 @@ final class MapsPlugin: MyGoPlugin {
             h.show(at, zoom: args["zoom"] as? Double ?? 2, animated: args["animated"] as? Bool ?? false)
             reply(.success(nil))
         case "camera":
-            let r = h.map.region
-            let zoom = r.span.longitudeDelta > 0 ? log2(360 / r.span.longitudeDelta * max(Double(h.map.bounds.width), 1) / 256) : 0
-            reply(.success(["Lat": r.center.latitude, "Lng": r.center.longitude, "Zoom": zoom]))
+            let r = h.map.visibleMapRect
+            let c = MKMapPoint(x: r.midX, y: r.midY).coordinate
+            let zoom = r.width > 0 && h.map.bounds.width > 0 ? log2(MKMapSize.world.width / 256 * Double(h.map.bounds.width) / r.width) : 0
+            reply(.success(["Lat": c.latitude, "Lng": c.longitude, "Zoom": zoom]))
         case "addMarker":
             let name = args["marker"] as? String ?? ""
             if let old = h.pins[name] { h.map.removeAnnotation(old) }
