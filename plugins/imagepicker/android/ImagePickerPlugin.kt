@@ -3,6 +3,8 @@ package dev.mygo
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
@@ -53,12 +55,31 @@ class ImagePickerPlugin : MyGoPlugin {
                 try {
                     val dir = File(PluginHost.context.cacheDir, "picked/${System.nanoTime()}").apply { mkdirs() }
                     val out = JSONArray()
-                    for (u in uris) out.put(HostImpl.copyToFile(u, dir).absolutePath)
+                    for (u in uris) {
+                        val f = HostImpl.copyToFile(u, dir)
+                        out.put((if (args.optBoolean("compatible")) compatible(u, f) else f).absolutePath)
+                    }
                     reply.success(JSONObject().put("paths", out))
                 } catch (e: Exception) {
                     reply.failure(PluginFailure("Failed", e.toString()))
                 }
             }.start()
+        }
+    }
+
+    // A photo in HEIC as a JPEG beside it, turned as its EXIF says; the photo
+    // itself when it is something else, or the system cannot read it.
+    private fun compatible(u: Uri, f: File): File {
+        val type = PluginHost.context.contentResolver.getType(u)
+        if (Build.VERSION.SDK_INT < 28 || (type != "image/heic" && type != "image/heif")) return f
+        return try {
+            val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+            val to = File(f.parentFile, f.nameWithoutExtension + ".jpg")
+            to.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            f.delete()
+            to
+        } catch (e: Exception) {
+            f
         }
     }
 

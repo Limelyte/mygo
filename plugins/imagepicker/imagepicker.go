@@ -31,6 +31,10 @@ type Options struct {
 	// Limit is how many the user may choose: 1 by default, 0 meaning 1, and
 	// negative as many as they like.
 	Limit int
+	// Compatible gives what other systems and browsers show too: a photo in
+	// HEIC, as iPhones and some Android phones take them, comes as a JPEG,
+	// and on iOS a video in HEVC as H.264. It takes a moment longer.
+	Compatible bool
 }
 
 // Pick shows the system's picker of the user's library, and returns the paths
@@ -46,7 +50,7 @@ func Pick(ctx context.Context, o Options) ([]string, error) {
 	var r struct {
 		Paths []string `json:"paths"`
 	}
-	err := mygo.Native(pluginID).Call(ctx, "pick", map[string]any{"kind": o.Kind, "limit": o.Limit}, &r)
+	err := mygo.Native(pluginID).Call(ctx, "pick", map[string]any{"kind": o.Kind, "limit": o.Limit, "compatible": o.Compatible}, &r)
 	return r.Paths, err
 }
 

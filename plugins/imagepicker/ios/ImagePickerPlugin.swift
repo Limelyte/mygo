@@ -18,6 +18,7 @@ final class ImagePickerPlugin: NSObject, MyGoPlugin, PHPickerViewControllerDeleg
             }
             let limit = args["limit"] as? Int ?? 1
             cfg.selectionLimit = limit < 0 ? 0 : limit
+            if args["compatible"] as? Bool == true { cfg.preferredAssetRepresentationMode = .compatible }
             let vc = PHPickerViewController(configuration: cfg)
             vc.delegate = self
             PluginHost.present(vc)
