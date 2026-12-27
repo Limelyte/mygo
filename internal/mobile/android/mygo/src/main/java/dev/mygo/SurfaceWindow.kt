@@ -28,6 +28,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 
@@ -274,7 +275,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             val y = r.float()
             val w = r.float()
             val h = r.float()
-            return Rect((x * d).toInt(), (y * d).toInt(), ((x + w) * d).toInt(), ((y + h) * d).toInt())
+            return Rect((x * d).roundToInt(), (y * d).roundToInt(), ((x + w) * d).roundToInt(), ((y + h) * d).roundToInt())
         }
         val shown = HashSet<Held>()
         val before = held.filter { it.clip.visibility == View.VISIBLE }
