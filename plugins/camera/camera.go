@@ -28,6 +28,7 @@ package camera
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/internal/platform"
@@ -45,7 +46,14 @@ type Options struct {
 	// codes in view are told once each. A code read again after it was out of
 	// view for a second is told again.
 	OnCode func(Code)
+	// OnFail, when set, is called on the main thread when the preview will
+	// show nothing: with ErrDenied when the user does not let the app use the
+	// camera, and another error when there is none or it does not start.
+	OnFail func(error)
 }
+
+// ErrDenied is that the user does not let the app use the camera.
+var ErrDenied = errors.New("camera: the app may not use the camera")
 
 // Code is a QR code the camera saw, or ReadCodes read.
 type Code struct {
@@ -56,7 +64,7 @@ type Code struct {
 // Camera is a preview of a camera, which takes photos. Show it with ui.WebView.
 type Camera struct {
 	view *mygo.PluginView
-	off  func()
+	off  []func()
 }
 
 // New asks the user for the camera, the first time, and makes its preview in a
@@ -68,7 +76,7 @@ func New(w *mygo.Window, o Options) (*Camera, error) {
 	}
 	c := &Camera{view: v}
 	if fn := o.OnCode; fn != nil {
-		c.off = mygo.Native(pluginID).On("code", func(data []byte) {
+		c.off = append(c.off, mygo.Native(pluginID).On("code", func(data []byte) {
 			var e struct {
 				ID   int64  `json:"id"`
 				Text string `json:"text"`
@@ -76,7 +84,24 @@ func New(w *mygo.Window, o Options) (*Camera, error) {
 			if json.Unmarshal(data, &e) == nil && e.ID == int64(v.ID) {
 				fn(Code{Text: e.Text})
 			}
-		})
+		}))
+	}
+	if fn := o.OnFail; fn != nil {
+		c.off = append(c.off, mygo.Native(pluginID).On("failed", func(data []byte) {
+			var e struct {
+				ID     int64  `json:"id"`
+				Denied bool   `json:"denied"`
+				Reason string `json:"reason"`
+			}
+			if json.Unmarshal(data, &e) != nil || e.ID != int64(v.ID) {
+				return
+			}
+			if e.Denied {
+				fn(ErrDenied)
+				return
+			}
+			fn(errors.New("camera: " + e.Reason))
+		}))
 	}
 	return c, nil
 }
@@ -98,9 +123,10 @@ func (c *Camera) TakePhoto(ctx context.Context) (string, error) {
 
 // Destroy stops the camera and takes its preview away.
 func (c *Camera) Destroy() {
-	if c.off != nil {
-		c.off()
+	for _, off := range c.off {
+		off()
 	}
+	c.off = nil
 	go mygo.Native(pluginID).Call(context.Background(), "dispose", map[string]any{"id": c.view.ID}, nil)
 	c.view.Destroy()
 }

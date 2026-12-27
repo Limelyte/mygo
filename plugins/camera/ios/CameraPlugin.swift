@@ -19,10 +19,10 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
         (layer as! AVCaptureVideoPreviewLayer).session = session
         (layer as! AVCaptureVideoPreviewLayer).videoGravity = .resizeAspectFill
         AVCaptureDevice.requestAccess(for: .video) { granted in
-            guard granted else { return }
+            guard granted else { self.failed("not allowed", denied: true); return }
             let position: AVCaptureDevice.Position = front ? .front : .back
             guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
-                  let input = try? AVCaptureDeviceInput(device: d) else { return }
+                  let input = try? AVCaptureDeviceInput(device: d) else { self.failed("no camera"); return }
             self.session.beginConfiguration()
             if self.session.canAddInput(input) { self.session.addInput(input) }
             if self.session.canAddOutput(self.output) { self.session.addOutput(self.output) }
@@ -38,6 +38,10 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
             self.session.commitConfiguration()
             DispatchQueue.global(qos: .userInitiated).async { self.session.startRunning() }
         }
+    }
+
+    private func failed(_ reason: String, denied: Bool = false) {
+        DispatchQueue.main.async { PluginHost.emit("camera", "failed", ["id": self.id, "denied": denied, "reason": reason]) }
     }
 
     func stop() {
